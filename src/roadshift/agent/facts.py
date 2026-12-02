@@ -113,6 +113,8 @@ CODES = re.compile(r"\bD(?:00|10|20|40)\b|RDD2022|YOLO11s?|ONNX|FP32|INT8")
 _WORDS = ("deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize",
           "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt")  # fmt: skip
 WORDS = {w: v for v, w in enumerate(_WORDS, start=2)}
+# Noms de champs (recall_us, segment_size…) : jargon interne, à dire en mots. Les noms d'images sont retirés avant.
+FIELD = re.compile(r"(?<![\w.-])[a-z]+(?:_[a-z0-9]+)+(?![\w.-])")
 WORD_NUM = re.compile(r"(?<![\w-])(" + "|".join(sorted(WORDS, key=len, reverse=True)) + r")s?(?![\w-])", re.I)
 
 
@@ -157,6 +159,8 @@ def verify(text: str, facts: dict) -> list[str]:
         v = round(float(m.group(1).replace(",", ".")), 6)
         if v not in allowed:
             problems.append(f"nombre absent des faits : {m.group(1)}")
+    for name in sorted(set(FIELD.findall(clean))):
+        problems.append(f"nom de champ technique : {name} (à dire en mots)")
     for m in WORD_NUM.finditer(clean):
         v = WORDS[m.group(1).lower()]
         if v not in allowed:

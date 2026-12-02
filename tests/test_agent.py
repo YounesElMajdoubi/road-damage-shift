@@ -80,6 +80,14 @@ def test_verify_checks_numbers_written_in_words():
     assert verify("Une deuxième passe et un revêtement à refaire.", f) == []  # « deuxième », articles : non lus
 
 
+def test_verify_rejects_internal_field_names():
+    # cas réel : « segment_size à 0, liste « segments » vide » et « recall_us » recopiés dans la synthèse
+    f = aggregate(RESULTS, conf=0.18)
+    problems = verify("Le rappel (recall_us) vaut 0,501 ; segment_size à 0.", f)
+    assert problems == [f"nom de champ technique : {k} (à dire en mots)" for k in ("recall_us", "segment_size")]
+    assert verify("Voir img_002.jpg ; le rappel mesuré aux États-Unis vaut 0,501.", f) == []
+
+
 def test_fallback_summary_passes_its_own_verification():
     f = aggregate(RESULTS, conf=0.18)
     assert verify(fallback_summary(f), f) == []

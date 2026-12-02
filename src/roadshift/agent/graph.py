@@ -31,10 +31,12 @@ Règles impératives :
 - Écris tous les nombres en chiffres (5, pas « cinq ») et les décimales avec une virgule (0,18, pas 0.18).
 - Cite les images par leur nom exact de fichier.
 - Vocabulaire : « dégradation » (pas « dommage ») et « tronçon » (pas « segment »).
-- Si la liste « segments » des faits est vide, ne parle pas de tronçons : les photos ne forment pas une séquence.
+- N'écris jamais le nom d'un champ des faits (ex. recall_us, segment_size, n_images) : dis-le en mots.
+- Si la liste « segments » est vide, n'écris rien sur les tronçons, les séquences ou l'ordre des photos.
 - Pas de listes numérotées (utilise des tirets).
 - Le modèle de détection est imparfait : présente les détections comme des zones à vérifier sur place, pas comme
-  des constats. Rappelle la limite du rappel (recall_us) en une phrase.
+  des constats. Rappelle en une phrase que le modèle ne retrouve qu'environ 50 % des dégradations (rappel
+  mesuré aux États-Unis), donc qu'une route sans détection n'est pas forcément saine.
 Structure (titres de niveau 3) : ### Synthèse, ### Zones à examiner en priorité, ### Recommandations.
 Longueur : 150 à 250 mots."""
 
