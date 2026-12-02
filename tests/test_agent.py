@@ -51,6 +51,15 @@ def test_verify_accepts_cited_facts_and_rejects_inventions():
     assert 4.0 in allowed_numbers(f) and 0.18 in allowed_numbers(f)
 
 
+def test_verify_accepts_west_longitudes_with_or_without_sign():
+    # cas réel : photos au Royaume-Uni, longitude négative ; le minus n'était pas lu et le texte juste était refusé
+    rs = [dict(RESULTS[0], lat=53.052783, lon=-2.302261)] + RESULTS[1:]
+    f = aggregate(rs, conf=0.18)
+    for text in ("img_003.jpg (GPS 53.052783, -2.302261)", "img_003.jpg : 53,05° N, 2,30° O"):
+        assert verify(text, f) == [], text
+    assert verify("img_003.jpg (GPS 53.052783, -2.402261)", f) == ["nombre absent des faits : 2.402261"]
+
+
 def test_fallback_summary_passes_its_own_verification():
     f = aggregate(RESULTS, conf=0.18)
     assert verify(fallback_summary(f), f) == []

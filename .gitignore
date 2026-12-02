@@ -18,3 +18,7 @@ __pycache__/
 .ruff_cache/
 .venv/
 .ipynb_checkpoints/
+
+# tests locaux de l'agent (photos tierces, sorties)
+photos/
+rapport/

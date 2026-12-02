@@ -87,7 +87,9 @@ def build_graph(detector, llm: LLM, conf: float = 0.18, max_retries: int = 2, se
 
     def check(state: State) -> State:
         problems = verify(state["summary"], state["facts"])
-        history = state.get("history", []) + [{"attempt": state["attempts"], "problems": problems}]
+        history = state.get("history", []) + [
+            {"attempt": state["attempts"], "problems": problems, "text": state["summary"]}
+        ]
         return {"problems": problems, "verified": not problems, "history": history}
 
     def route(state: State) -> str:

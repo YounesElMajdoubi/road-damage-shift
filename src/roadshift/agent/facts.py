@@ -109,7 +109,11 @@ CODES = re.compile(r"\bD(?:00|10|20|40)\b|RDD2022|YOLO11s?|ONNX|FP32|INT8")
 
 
 def allowed_numbers(facts: dict) -> set[float]:
-    """Tous les nombres présents dans les faits (récursivement), plus leurs arrondis usuels."""
+    """Valeurs absolues des nombres présents dans les faits (récursivement), plus leurs arrondis usuels.
+
+    Comparaison sans le signe : le texte peut écrire une longitude -2,30 comme « 2,30° ouest »,
+    et NUM ne lit pas le signe moins (« 1-10 » ne doit pas devenir -10).
+    """
     vals: set[float] = set()
 
     def walk(x):
@@ -117,7 +121,7 @@ def allowed_numbers(facts: dict) -> set[float]:
             return
         if isinstance(x, int | float):
             for v in (x, round(x, 2), round(x, 1), round(x), round(100 * x, 1), round(100 * x)):
-                vals.add(round(float(v), 6))
+                vals.add(round(abs(float(v)), 6))
         elif isinstance(x, dict):
             for v in x.values():
                 walk(v)
