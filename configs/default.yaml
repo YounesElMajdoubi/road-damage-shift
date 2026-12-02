@@ -170,3 +170,33 @@ errors:
   # Contraste d'un dégât (calculé sur Kaggle, seule étape qui lit les pixels) : écart-type de la luminance
   # (0-255) dans la boîte ; rappel par tercile, terciles calculés sur tous les dégâts des deux jeux réunis.
   contrast_bins: terciles
+
+kent:
+  # Jeu de Kent (Dib et al., Data in Brief 2023, CC BY 4.0) : 713 photos de nids-de-poule secs ou remplis d'eau,
+  # au téléphone, Royaume-Uni. Une seule classe annotée (pothole -> D40) : les fissures présentes ne le sont pas.
+  # Les XML font foi : les TXT YOLO fournis sont faux sur 176 images (contrôle visuel, voir README).
+  # Découpage fixé AVANT tout résultat, par blocs de numéros consécutifs (photos voisines = même rue, même trou).
+  # Test plus grand que pour RDD2022 (30 %) : un seul pays, une seule classe, IC trop larges sinon.
+  country: Kent
+  label_aliases: {pothole: D40}
+  block_size: 10
+  split: {kent_train: 0.60, kent_val: 0.10, test_Kent: rest}   # kent_train / kent_val : réservés à Q4b
+
+multiscale:
+  # Q4a, fixé AVANT tout résultat : analyser chaque photo à plusieurs échelles, sans réentraîner. Motivé par une
+  # sonde sur 3 photos du Royaume-Uni hors de tout jeu d'évaluation (roadshift.serve.zoomout) : un gros nid-de-poule
+  # au premier plan, manqué à l'échelle 1, est détecté (0,56) une fois l'image réduite à 0,25.
+  model: models/yolo11s_s1_fp32.onnx  # modèle déployé (démo, API, agent)
+  scales: [1.0, 0.5, 0.25]        # image réduite au centre d'un fond gris (114), même taille de toile
+  conf_pred: 0.001                # comme la validation Ultralytics : courbes précision-rappel complètes
+  nms_iou: 0.7                    # fusion des échelles : NMS par classe, comme le détecteur
+  max_det: 300
+  eval_sets: [source_val, source_test, test_United_States, test_Kent]
+  # Seuil du F1 choisi sur source_val pour chaque méthode (comme S1), appliqué tel quel aux tests.
+  # Sur test_Kent, seules les prédictions D40 sont gardées (les fissures n'y sont pas annotées : les compter
+  # comme fausses alertes serait injuste) ; le mAP50 y vaut donc l'AP50 de D40.
+  # Règle de décision : la version multi-échelle remplace l'échelle 1 dans la démo, l'API et l'agent seulement si
+  #   (1) le gain de rappel sur test_Kent a un IC bootstrap apparié (1 000 tirages) entièrement > 0, et
+  #   (2) ni le mAP50 ni la précision ne baissent significativement (IC entièrement < 0) sur source_test et
+  #       test_United_States.
+  n_boot: 1000

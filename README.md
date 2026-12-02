@@ -13,6 +13,7 @@ Détection de dégradations de chaussée (fissures longitudinales D00, transvers
 | Q1 | Combien d'images annotées du pays cible faut-il pour récupérer la performance ? (0 / 50 / 200 / 500) | Coût **estimé** (modèle publié, non mesuré) : 3,3–12,1 h pour 500 images |
 | Q2 | Le flou de bougé : défloutage Wiener avant détection ou augmentation par flou à l'entraînement ? | Wiener : 365 ms/image (médiane, CPU), en plus de la détection |
 | Q3 | Quelle perte de précision pour quel gain de latence en ONNX / INT8 sur CPU ? | Latence CPU (Kaggle, 4 threads) : 204 ms/image en ONNX FP32, 183 ms en INT8 ; PC personnel (AMD, 4 threads) : 123 ms en ONNX FP32 |
+| Q4a | Les gros nids-de-poule au premier plan sont-ils mieux détectés en analysant chaque photo à plusieurs échelles, sans réentraîner ? | Latence ≈ × 3 (une passe complète par échelle) : [X] ms/image sur PC |
 
 ## Protocole
 
@@ -71,6 +72,15 @@ Décidé **après** les résultats de Q3 (perte INT8 de −0,145 aux États-Unis
 - Chaque dégât manqué aussi : **classe** (trouvé à IoU ≥ 0,5 mais avec une autre classe), **localisation** (atteint à 0,1 ≤ IoU < 0,5), **manqué** (rien ne le touche).
 - Rappel par taille (aire < 0,5 % de l'image, 0,5 à 2 %, > 2 %), par classe et par contraste (écart-type de la luminance dans la boîte, en terciles communs aux deux jeux). IC 95 % par bootstrap des images.
 - Galerie : fausses alertes « fond » de plus haut score, et 8 exemples tirés à graine fixe pour chaque autre catégorie.
+
+### Protocole Q4a : plusieurs échelles sans réentraîner (fixé avant les résultats)
+
+- **Origine** : sur 11 photos du Royaume-Uni (test qualitatif de l'agent), les gros nids-de-poule au premier plan et ceux remplis d'eau étaient manqués. Une sonde sur 3 de ces photos (`roadshift.serve.zoomout`), hors de tout jeu d'évaluation, a montré qu'un gros trou sec manqué à l'échelle 1 était détecté (0,56) une fois l'image réduite à 0,25 au centre d'un fond gris ; aucun progrès net pour les trous remplis d'eau.
+- **Jeu ajouté** : Kent (Dib et al., 2023, CC BY 4.0), 713 photos de nids-de-poule secs ou remplis d'eau, annoncées comme prises au téléphone au Royaume-Uni, une seule classe (pothole → D40) : 1 152 boîtes, comme annoncé. Beaucoup de vues plongeantes en gros plan, très loin de la caméra embarquée de RDD2022 ; quelques photos semblent prises ailleurs (rues d'allure américaine, observation visuelle). Découpage par blocs de 10 numéros consécutifs, graine 42 : 60 % entraînement (430 images), 10 % validation (70), réservés à une éventuelle Q4b avec réentraînement, 30 % test (213 images, 358 nids-de-poule), jamais utilisé pour un réglage.
+- **Annotations** : les XML (Pascal VOC) font foi. Contrôle croisé avec les TXT (YOLO) fournis : centres décalés d'un pixel partout (arrondi), et boîtes sans rapport avec les XML sur 176 images, sans transformation géométrique qui l'explique (miroirs, rotations testés) ; sur les 5 pires cas examinés à l'œil, seules les boîtes XML entourent les nids-de-poule. 4 boîtes XML hors de l'image sont ignorées (une image se retrouve sans boîte). Détail : `roadshift.data.kent`, fichiers `stats_Kent.json` et `check_Kent.csv`.
+- **Méthodes comparées**, avec le modèle déployé (ONNX FP32) : échelle 1 seule, contre échelles 1, 0,5 et 0,25 fusionnées (boîtes ramenées aux coordonnées d'origine, NMS par classe à IoU 0,7, 300 boîtes au plus). Échelles choisies d'après la sonde, pas sur un jeu d'évaluation.
+- **Mesures** : test Kent (rappel, précision, F1 et AP50 des nids-de-poule ; les autres classes y sont ignorées car les fissures n'y sont pas annotées), test source et test États-Unis (mAP50, précision, rappel, F1). Seuil du F1 choisi sur la validation source pour chaque méthode ; écarts appariés, IC 95 % par bootstrap des images (1 000 tirages).
+- **Règle de décision** : la version multi-échelle n'entre dans la démo, l'API et l'agent que si le gain de rappel sur Kent est significatif (IC entièrement au-dessus de 0) **et** si ni le mAP50 ni la précision ne baissent significativement sur le test source et le test États-Unis.
 
 ## Résultats S1 : baselines (Japon + Inde + Tchéquie → test source et États-Unis jamais vus)
 
@@ -379,3 +389,5 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 ## Citation des données
 
 Arya, D., Maeda, H., Ghosh, S. K., Toshniwal, D., & Sekimoto, Y. (2024). RDD2022: A multi-national image dataset for automatic road damage detection. *Geoscience Data Journal*.
+
+Dib, J., Sirlantzis, K., & Howells, G. (2023). An annotated water-filled, and dry potholes dataset for deep learning applications. *Data in Brief*, 48, 109206. Données : Mendeley Data, doi:10.17632/tp95cdvgm8.1 (CC BY 4.0).
