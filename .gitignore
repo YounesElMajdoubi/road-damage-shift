@@ -5,6 +5,7 @@ runs/
 mlruns/
 mlartifacts/
 models/
+zoomout/
 mlflow.db
 *.pt
 *.onnx
