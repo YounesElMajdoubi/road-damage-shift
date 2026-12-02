@@ -2,7 +2,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API et démo. Reste : fiche du modèle. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo et [fiche du modèle](MODEL_CARD.md). Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
 
 ## Questions de recherche
 

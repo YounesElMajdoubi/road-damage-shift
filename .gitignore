@@ -4,6 +4,7 @@ data/processed/
 runs/
 mlruns/
 mlartifacts/
+models/
 mlflow.db
 *.pt
 *.onnx
