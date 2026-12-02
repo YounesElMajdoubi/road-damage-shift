@@ -48,11 +48,12 @@ def render(state: dict, out: Path, llm_name: str) -> Path:
     L = ["# Rapport d'inspection de chaussée", "", head, "", f"> {status}", "", state["summary"], "",
          "## Détections par classe", "", "| Classe | Description | Détections |", "|---|---|---:|"]  # fmt: skip
     L += [f"| {c} | {f['classes'][c]} | {f['totals'][c]} |" for c in CLASSES]
-    L += ["", f"## Tronçons ({f['segment_size']} images consécutives, triées par {f['order']})", "",
-          "| Tronçon | Images | Avec dégradation | Détections | Nids-de-poule |",
-          "|---:|---|---:|---:|---:|"]  # fmt: skip
-    L += [f"| {s['index']} | {s['first']} → {s['last']} | {s['images_with_damage']} / {s['n_images']} | "
-          f"{s['n_detections']} | {s['potholes']} |" for s in f["segments"]]  # fmt: skip
+    if f["segments"]:  # seulement pour une séquence de photos datées (voir facts.aggregate)
+        L += ["", f"## Tronçons ({f['segment_size']} images consécutives, triées par date de prise de vue)", "",
+              "| Tronçon | Images | Avec dégradation | Détections | Nids-de-poule |",
+              "|---:|---|---:|---:|---:|"]  # fmt: skip
+        L += [f"| {s['index']} | {s['first']} → {s['last']} | {s['images_with_damage']} / {s['n_images']} | "
+              f"{s['n_detections']} | {s['potholes']} |" for s in f["segments"]]  # fmt: skip
     if f["priority"]:
         L += ["", "## Images à examiner en priorité", "",
               "Règle de tri : présence d'un nid-de-poule, puis nombre de détections, puis score maximal "
@@ -90,7 +91,12 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--model", type=Path, default=Path("models/yolo11s_s1_fp32.onnx"))
     ap.add_argument("--llm", required=True, help="modèle LiteLLM, ex. deepseek/deepseek-chat ou ollama/llama3.1")
     ap.add_argument("--conf", type=float, default=LIMITS["conf"])
-    ap.add_argument("--segment-size", type=int, default=10)
+    ap.add_argument(
+        "--segment-size",
+        type=int,
+        default=10,
+        help="images par tronçon ; 0 = pas de tronçons (jamais de tronçons si une photo n'est pas datée)",
+    )
     ap.add_argument("--out", type=Path, default=Path("rapport"))
     a = ap.parse_args(argv)
     images = sorted(str(p) for p in a.images.iterdir() if p.suffix.lower() in EXTS)

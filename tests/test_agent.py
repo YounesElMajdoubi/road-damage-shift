@@ -19,16 +19,28 @@ RESULTS = [
 ]
 
 
+def _dated(results):
+    """Dates dans l'ordre des noms : même ordre que le tri par nom."""
+    return [dict(r, taken_at=f"2026-12-01T10:00:{r['name'][4:7]}") for r in results]
+
+
 def test_aggregate_counts_segments_and_priority():
-    f = aggregate(RESULTS, conf=0.18, segment_size=3)
+    f = aggregate(_dated(RESULTS), conf=0.18, segment_size=3)
     assert f["n_images"] == 4 and f["n_detections"] == 5 and f["images_with_damage"] == 3
-    assert f["pct_images_with_damage"] == 75 and f["order"] == "nom"
+    assert f["pct_images_with_damage"] == 75 and f["order"] == "date"
     assert f["totals"] == {"D00": 2, "D10": 1, "D20": 0, "D40": 2}
     assert [i["name"] for i in f["images"]] == ["img_001.jpg", "img_002.jpg", "img_003.jpg", "img_004.jpg"]
     assert [(s["first"], s["last"], s["n_detections"], s["potholes"]) for s in f["segments"]] == [
         ("img_001.jpg", "img_003.jpg", 4, 1), ("img_004.jpg", "img_004.jpg", 1, 1)]  # fmt: skip
     # nid-de-poule d'abord (img_002 : 3 détections, img_004 : 1), puis les autres
     assert f["priority"] == ["img_002.jpg", "img_004.jpg", "img_003.jpg"]
+
+
+def test_no_segments_without_a_dated_sequence():
+    # cas réel : photos sans lien entre elles, triées par nom ; le « tronçon 2 » n'était que l'image restante
+    f = aggregate(RESULTS, conf=0.18, segment_size=3)
+    assert f["order"] == "nom" and f["segments"] == [] and f["segment_size"] == 0
+    assert aggregate(_dated(RESULTS), 0.18, segment_size=0)["segments"] == []
 
 
 def test_aggregate_orders_by_capture_date_when_all_images_have_one():
@@ -58,6 +70,14 @@ def test_verify_accepts_west_longitudes_with_or_without_sign():
     for text in ("img_003.jpg (GPS 53.052783, -2.302261)", "img_003.jpg : 53,05° N, 2,30° O"):
         assert verify(text, f) == [], text
     assert verify("img_003.jpg (GPS 53.052783, -2.402261)", f) == ["nombre absent des faits : 2.402261"]
+
+
+def test_verify_checks_numbers_written_in_words():
+    f = aggregate(RESULTS, conf=0.18)  # 4 images, 3 avec dégradation, 5 détections
+    assert verify("Quatre images, dont trois abîmées, cinq détections ; une seule sans rien.", f) == []
+    assert verify("Sept fissures et dix-sept nids-de-poule.", f) == [
+        "nombre absent des faits : Sept (7)", "nombre absent des faits : dix-sept (17)"]  # fmt: skip
+    assert verify("Une deuxième passe et un revêtement à refaire.", f) == []  # « deuxième », articles : non lus
 
 
 def test_fallback_summary_passes_its_own_verification():
@@ -175,6 +195,9 @@ def test_report_files(setup, tmp_path):
     assert len(list((tmp_path / "rapport" / "annotees").glob("*.jpg"))) == len(s["facts"]["priority"])
     dump = json.loads((tmp_path / "rapport" / "rapport.json").read_text(encoding="utf-8"))
     assert dump["verified"] and len(dump["detections"]) == 5
+    assert "## Tronçons" in md  # photos datées : séquence
+    undated = dict(s, facts=aggregate([dict(r, taken_at=None) for r in s["results"]], 0.18))
+    assert "## Tronçons" not in render(undated, tmp_path / "r3", "faux-llm").read_text(encoding="utf-8")
     failed = build_graph(det, Liar(lies=99)).invoke({"images": images})
     assert "synthèse automatique" in render(failed, tmp_path / "r2", "faux-llm").read_text(encoding="utf-8")
 

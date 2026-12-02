@@ -81,7 +81,7 @@ Au seuil 0,18, aux États-Unis : précision 0,493, rappel 0,501.
 - Près de la moitié des fausses alertes sont des erreurs de localisation : la zone abîmée est trouvée, mais la boîte recouvre mal l'annotation (souvent une grande boîte là où l'annotation en découpe plusieurs, ou l'inverse).
 - Les fissures transversales (D10) sont les moins bien détectées (rappel 0,28 aux États-Unis, 0,20 sur le test source).
 - Des éléments de chaussée peuvent déclencher de fausses alertes : plaques d'égout prises pour des nids-de-poule, ombres, rapiéçages (observation qualitative sur la galerie).
-- **Échelle** : sur une photo en gros plan d'un grand nid-de-poule, le dégât au premier plan n'a été couvert que par une boîte large et peu sûre (score 0,18), alors qu'un petit nid-de-poule lointain sur la même photo était bien détecté. Observation sur une seule image, cohérente avec la taille des dégâts vus à l'entraînement.
+- **Gros nids-de-poule, proches ou remplis d'eau** : sur 11 photos du Royaume-Uni (pays absent de RDD2022, jugées à l'œil, sans annotation), les trous remplis d'eau ont été manqués, et un grand nid-de-poule au premier plan n'a reçu qu'une boîte trop large au score du seuil (0,18), alors que de petits nids-de-poule lointains sur la même photo étaient bien détectés. Observation qualitative, cohérente avec la taille des dégâts vus à l'entraînement (caméra embarquée).
 
 ## Limites
 

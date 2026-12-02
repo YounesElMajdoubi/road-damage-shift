@@ -64,8 +64,9 @@ def priority_key(img: dict) -> tuple:
 def aggregate(results: list[dict], conf: float, segment_size: int = 10, top: int = 5) -> dict:
     """results : [{"name", "detections" (sortie du détecteur), "taken_at", "lat", "lon"}].
 
-    Images triées par date de prise de vue si toutes en ont une, sinon par nom ; découpées en tronçons de
-    segment_size images consécutives."""
+    Images triées par date de prise de vue si toutes en ont une, sinon par nom. Tronçons de segment_size images
+    consécutives seulement si toutes les photos sont datées (une vraie séquence) et segment_size > 0 : des photos
+    sans date, triées par nom, ne forment pas un trajet et leurs « tronçons » ne voudraient rien dire."""
     order = "date" if results and all(r.get("taken_at") for r in results) else "nom"
     rs = sorted(results, key=(lambda r: r["taken_at"]) if order == "date" else (lambda r: r["name"]))
     images = []
@@ -78,9 +79,10 @@ def aggregate(results: list[dict], conf: float, segment_size: int = 10, top: int
     totals = {c: sum(i["counts"][c] for i in images) for c in CLASSES}
     n_img, with_damage = len(images), sum(i["n"] > 0 for i in images)
     segments = []
-    for k in range(0, n_img, segment_size):
-        seg = images[k : k + segment_size]
-        segments.append({"index": k // segment_size + 1, "first": seg[0]["name"], "last": seg[-1]["name"],
+    step = segment_size if order == "date" and segment_size > 0 else 0
+    for k in range(0, n_img, step) if step else ():
+        seg = images[k : k + step]
+        segments.append({"index": k // step + 1, "first": seg[0]["name"], "last": seg[-1]["name"],
                          "n_images": len(seg), "n_detections": sum(i["n"] for i in seg),
                          "images_with_damage": sum(i["n"] > 0 for i in seg),
                          "potholes": sum(i["counts"]["D40"] for i in seg)})  # fmt: skip
@@ -94,7 +96,7 @@ def aggregate(results: list[dict], conf: float, segment_size: int = 10, top: int
         "classes": DESCRIPTIONS,
         "order": order,
         "gps": sum(i["lat"] is not None for i in images),
-        "segment_size": segment_size,
+        "segment_size": step,
         "segments": segments,
         "priority": [i["name"] for i in sorted([i for i in images if i["n"]], key=priority_key)[:top]],
         "images": images,
@@ -106,6 +108,12 @@ def aggregate(results: list[dict], conf: float, segment_size: int = 10, top: int
 
 NUM = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)(?![\w])")
 CODES = re.compile(r"\bD(?:00|10|20|40)\b|RDD2022|YOLO11s?|ONNX|FP32|INT8")
+
+# Nombres écrits en lettres, de deux à vingt (« un » et « une » sont surtout des articles : non contrôlés).
+_WORDS = ("deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize",
+          "quatorze", "quinze", "seize", "dix-sept", "dix-huit", "dix-neuf", "vingt")  # fmt: skip
+WORDS = {w: v for v, w in enumerate(_WORDS, start=2)}
+WORD_NUM = re.compile(r"(?<![\w-])(" + "|".join(sorted(WORDS, key=len, reverse=True)) + r")s?(?![\w-])", re.I)
 
 
 def allowed_numbers(facts: dict) -> set[float]:
@@ -149,6 +157,10 @@ def verify(text: str, facts: dict) -> list[str]:
         v = round(float(m.group(1).replace(",", ".")), 6)
         if v not in allowed:
             problems.append(f"nombre absent des faits : {m.group(1)}")
+    for m in WORD_NUM.finditer(clean):
+        v = WORDS[m.group(1).lower()]
+        if v not in allowed:
+            problems.append(f"nombre absent des faits : {m.group(1)} ({v})")
     return problems
 
 

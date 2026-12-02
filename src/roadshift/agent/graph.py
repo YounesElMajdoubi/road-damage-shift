@@ -27,8 +27,11 @@ LLM = Callable[[list[dict]], str]  # messages au format OpenAI -> texte
 SYSTEM = """Tu rédiges la synthèse d'un rapport d'inspection de chaussée, en français, pour un service technique.
 Règles impératives :
 - N'utilise QUE les faits JSON fournis. N'invente aucun nombre, aucune image, aucune localisation.
-- Tout nombre que tu écris doit apparaître tel quel dans les faits (tu peux écrire 0,18 pour 0.18). Pas de calcul.
+- Tout nombre que tu écris doit apparaître tel quel dans les faits. Pas de calcul.
+- Écris tous les nombres en chiffres (5, pas « cinq ») et les décimales avec une virgule (0,18, pas 0.18).
 - Cite les images par leur nom exact de fichier.
+- Vocabulaire : « dégradation » (pas « dommage ») et « tronçon » (pas « segment »).
+- Si la liste « segments » des faits est vide, ne parle pas de tronçons : les photos ne forment pas une séquence.
 - Pas de listes numérotées (utilise des tirets).
 - Le modèle de détection est imparfait : présente les détections comme des zones à vérifier sur place, pas comme
   des constats. Rappelle la limite du rappel (recall_us) en une phrase.

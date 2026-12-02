@@ -307,7 +307,7 @@ ROADSHIFT_MODEL=models/yolo11s_s1_fp32.onnx python -m roadshift.serve.demo
 
 ## Agent de rapport d'inspection (LangGraph)
 
-À partir d'un dossier de photos d'une route, l'agent produit un rapport Markdown (synthèse, détections par classe, tronçons, images prioritaires annotées, limites) et un fichier JSON des détections (`src/roadshift/agent/`).
+À partir d'un dossier de photos d'une route, l'agent produit un rapport Markdown (synthèse, détections par classe, tronçons si les photos forment une séquence datée, images prioritaires annotées, limites) et un fichier JSON des détections (`src/roadshift/agent/`).
 
 ```
 detect → aggregate → write → verify ──(problèmes, essais restants)──→ write
@@ -315,11 +315,11 @@ detect → aggregate → write → verify ──(problèmes, essais restants)─
 ```
 
 - **detect** : le détecteur ONNX du projet ; les coordonnées GPS et la date des photos sont lues dans leurs métadonnées EXIF quand elles existent.
-- **aggregate** : comptages par classe, tronçons d'images consécutives, images prioritaires (nid-de-poule, puis nombre de détections, puis score : règle simple, pas une mesure de gravité), entièrement en Python.
+- **aggregate** : comptages par classe, tronçons d'images consécutives (seulement si toutes les photos ont une date de prise de vue : des photos sans lien entre elles ne forment pas un trajet), images prioritaires (nid-de-poule, puis nombre de détections, puis score : règle simple, pas une mesure de gravité), entièrement en Python.
 - **write** : un modèle de langage (LiteLLM : DeepSeek, Ollama, OpenAI…) rédige la synthèse à partir de ces seuls faits.
-- **verify** : chaque nombre et chaque nom d'image cités doivent figurer dans les faits ; sinon, nouvelle rédaction avec la liste des erreurs (2 au plus), puis, en cas d'échec, synthèse calculée directement à partir des données. Le rapport indique toujours laquelle des deux il contient.
+- **verify** : chaque nombre (en chiffres, ou en lettres de « deux » à « vingt ») et chaque nom d'image cités doivent figurer dans les faits ; sinon, nouvelle rédaction avec la liste des erreurs (2 au plus), puis, en cas d'échec, synthèse calculée directement à partir des données. Le rapport indique toujours laquelle des deux il contient.
 
-Les tableaux du rapport sont produits par le code, exacts par construction ; seule la synthèse est rédigée. Testé avec de faux modèles de langage au comportement connu (honnête, qui invente une fois puis se corrige, qui invente toujours) et, de bout en bout, avec le vrai modèle ONNX, une vraie photo et LiteLLM (mode `mock_response`, sans réseau) : le nombre inventé est repéré et le rapport bascule sur la synthèse automatique. **Limite** : la vérification contrôle les nombres et les noms d'images cités, pas le sens des phrases (un nombre exact attribué à la mauvaise chose passerait).
+Les tableaux du rapport sont produits par le code, exacts par construction ; seule la synthèse est rédigée. Testé avec de faux modèles de langage au comportement connu (honnête, qui invente une fois puis se corrige, qui invente toujours) et, de bout en bout, avec le vrai modèle ONNX, une vraie photo et LiteLLM (mode `mock_response`, sans réseau) : le nombre inventé est repéré et le rapport bascule sur la synthèse automatique. **Limite** : la vérification contrôle les nombres et les noms d'images cités, pas le sens des phrases (un nombre exact attribué à la mauvaise chose passerait). Premier essai réel (DeepSeek, 11 photos) : synthèse vérifiée dès la première rédaction, une fois corrigé un défaut du vérificateur (les longitudes négatives étaient lues sans leur signe, et un texte exact était refusé).
 
 ```bash
 pip install -e ".[agent]"
@@ -367,6 +367,7 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 - **Zero-shot, révision exacte des poids non enregistrée pour ce run** (`transformers` 5 n'expose plus le commit du checkpoint ; corrigé pour les runs suivants). Run du 2 décembre 2026, identifiants `IDEA-Research/grounding-dino-base` et `florence-community/Florence-2-large`. Ultralytics 8.4.225 pour la réévaluation de YOLO11s (contrôle identique à S1).
 - **Analyse d'erreurs, mesure du contraste confondue** avec la taille de la boîte et la classe (voir les résultats) ; une mesure locale (dégât contre chaussée voisine) serait plus juste.
 - **Analyse d'erreurs à un seul seuil** (0,18, celui du F1) et pour un seul modèle (seed 42) : la répartition des causes change avec le seuil.
+- **Gros nids-de-poule, proches ou remplis d'eau** (observation qualitative, 11 photos du Royaume-Uni, pays absent de RDD2022, jugées à l'œil sans annotation) : le modèle a signalé quelque chose sur 6 photos. Les boîtes vues tombent presque toutes sur de vraies dégradations, mais les trous remplis d'eau ont été manqués (seuls de petits éclats voisins sont signalés) et un grand nid-de-poule au premier plan n'a reçu qu'une boîte trop large, au score du seuil (0,18). Cohérent avec RDD2022, où les dégâts sont vus depuis un véhicule, souvent petits et lointains. Les 5 photos sans détection n'ont pas été examinées une à une.
 - **Q3, deux CPU mesurés** (Kaggle, Xeon 2,20 GHz ; un PC AMD, FP32 seulement) : le gain de vitesse de l'INT8 dépend des instructions du processeur et n'a été mesuré que sur Kaggle. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
 
 ## Licences
