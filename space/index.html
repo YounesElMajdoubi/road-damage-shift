@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>road-damage-shift : détection de dégradations de chaussée</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --surface: #ffffff; --ink: #1d1d1b; --ink2: #56554f; --muted: #8a8880;
+    --line: #e3e1da; --accent: #1d1d1b; --focus: #2a78d6;
+    --d00: #2a78d6; --d10: #eb6834; --d20: #1baf7a; --d40: #c22f7a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lede { color: var(--ink2); margin: 0 0 20px; max-width: 760px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 24px; padding: 0; list-style: none;
+            color: var(--ink2); font-size: 14px; }
+  .legend li { display: flex; align-items: center; gap: 7px; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+  .card h2 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+             color: var(--muted); margin: 0 0 12px; }
+  .drop { border: 1.5px dashed #c9c6bc; border-radius: 8px; min-height: 260px; display: grid; place-items: center;
+          text-align: center; color: var(--ink2); cursor: pointer; padding: 16px; position: relative; overflow: hidden; }
+  .drop.over { border-color: var(--focus); background: #f1f6fd; }
+  .drop:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .drop img { max-width: 100%; max-height: 420px; display: block; border-radius: 4px; }
+  .drop .hint strong { color: var(--ink); }
+  input[type=file] { display: none; }
+  .controls { margin-top: 16px; }
+  .controls label { display: flex; justify-content: space-between; font-size: 14px; color: var(--ink2); }
+  .controls output { font-variant-numeric: tabular-nums; color: var(--ink); font-weight: 600; }
+  input[type=range] { width: 100%; accent-color: var(--ink); margin: 8px 0 2px; }
+  .scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  button { margin-top: 14px; width: 100%; padding: 11px 16px; border: 0; border-radius: 8px; background: var(--accent);
+           color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { background: #b9b7af; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  #result { width: 100%; height: auto; display: block; border-radius: 4px; background: #efeee9; min-height: 260px; }
+  .status { margin: 12px 0 0; color: var(--ink2); font-size: 14px; min-height: 1.5em; }
+  .status.error { color: #b42318; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 8px; display: none; }
+  .bar > span { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+  table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  .empty { color: var(--muted); }
+  footer { margin-top: 28px; color: var(--ink2); font-size: 14px; max-width: 900px; }
+  footer p { margin: 0 0 8px; }
+  a { color: var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Détection de dégradations de chaussée</h1>
+  <p class="lede">YOLO11s entraîné sur RDD2022 (Japon, Inde, Tchéquie), exporté en ONNX. Le modèle tourne
+    <strong>dans votre navigateur</strong> : la photo n'est envoyée nulle part.</p>
+  <ul class="legend" aria-label="Classes détectées">
+    <li><span class="swatch" style="background:var(--d00)"></span>D00 fissure longitudinale</li>
+    <li><span class="swatch" style="background:var(--d10)"></span>D10 fissure transversale</li>
+    <li><span class="swatch" style="background:var(--d20)"></span>D20 faïençage</li>
+    <li><span class="swatch" style="background:var(--d40)"></span>D40 nid-de-poule</li>
+  </ul>
+
+  <div class="grid">
+    <section class="card" aria-labelledby="t-in">
+      <h2 id="t-in">Photo de route</h2>
+      <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choisir une photo de route">
+        <div class="hint" id="hint"><strong>Déposez une photo ici</strong><br>ou cliquez pour en choisir une
+          <br><small>JPEG, PNG ou WebP ; vue de la route en perspective, prise depuis un véhicule</small></div>
+      </div>
+      <input type="file" id="file" accept="image/jpeg,image/png,image/webp">
+      <div class="controls">
+        <label for="conf">Seuil de confiance <output id="confv">0,18</output></label>
+        <input type="range" id="conf" min="0.05" max="0.9" step="0.01" value="0.18"
+               aria-describedby="confhelp">
+        <div class="scale"><span>0,05</span><span id="confhelp">0,18 = seuil qui maximise le F1</span><span>0,90</span></div>
+      </div>
+      <button id="run" disabled>Chargement du modèle…</button>
+      <div class="bar" id="bar"><span id="barfill"></span></div>
+    </section>
+
+    <section class="card" aria-labelledby="t-out">
+      <h2 id="t-out">Détections</h2>
+      <canvas id="result" aria-label="Photo annotée avec les dégradations détectées"></canvas>
+      <p class="status" id="status" role="status" aria-live="polite">Le modèle (38 Mo) se télécharge une seule fois.</p>
+      <table>
+        <thead><tr><th>Classe</th><th>Description</th><th class="num">Score</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="3" class="empty">Aucune détection pour l'instant.</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+
+  <footer>
+    <p><strong>Limites.</strong> Modèle entraîné sur trois pays et sur des vues de la route en perspective : les gros
+      plans et les vues de dessus sont mal reconnus. Au seuil 0,18, il manque environ la moitié des dégâts du test
+      États-Unis. Outil de démonstration, pas un système d'inspection certifié.</p>
+    <p>Performances par pays, protocole et limites : <a href="https://github.com/YounesElMajdoubi/road-damage-shift">code
+      source (AGPL-3.0)</a> et
+      <a href="https://github.com/YounesElMajdoubi/road-damage-shift/blob/main/MODEL_CARD.md">fiche du modèle</a>.
+      Données : RDD2022 (Arya et al., 2024, CC BY 4.0).</p>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/ort.wasm.min.js"></script>
+<script type="module">
+import { DESCRIPTIONS, detect, placeLabels } from "./detector.js";
+
+const COLORS = { D00: "#2a78d6", D10: "#eb6834", D20: "#1baf7a", D40: "#c22f7a" };
+const MODEL_URL = "yolo11s_s1_fp32.onnx";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 2) => v.toFixed(d).replace(".", ",");
+let session = null, image = null;
+
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+
+function setStatus(text, error = false) { $("status").textContent = text; $("status").classList.toggle("error", error); }
+
+async function fetchWithProgress(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`téléchargement du modèle impossible (${res.status})`);
+  const total = Number(res.headers.get("content-length")) || 0;
+  if (!res.body || !total) return new Uint8Array(await res.arrayBuffer());
+  const reader = res.body.getReader(), chunks = [];
+  let got = 0;
+  $("bar").style.display = "block";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value); got += value.length;
+    const pct = Math.round((100 * got) / total);
+    $("barfill").style.width = `${pct}%`;
+    $("run").textContent = `Chargement du modèle… ${pct} %`;
+  }
+  $("bar").style.display = "none";
+  const buf = new Uint8Array(got);
+  let o = 0;
+  for (const c of chunks) { buf.set(c, o); o += c.length; }
+  return buf;
+}
+
+async function loadModel() {
+  try {
+    session = await ort.InferenceSession.create(await fetchWithProgress(MODEL_URL), { executionProviders: ["wasm"] });
+    $("run").textContent = "Détecter";
+    setStatus("Modèle prêt. Choisissez une photo.");
+    updateButton();
+  } catch (e) {
+    $("run").textContent = "Modèle indisponible";
+    setStatus(`Erreur : ${e.message}`, true);
+  }
+}
+
+function updateButton() { $("run").disabled = !(session && image); }
+
+async function loadImage(file) {
+  if (!file || !/^image\/(jpeg|png|webp)$/.test(file.type)) { setStatus("Fichier non reconnu : image JPEG, PNG ou WebP attendue.", true); return; }
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const c = document.createElement("canvas");
+    c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext("2d");
+    ctx.drawImage(bmp, 0, 0);
+    image = { w: c.width, h: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data, canvas: c };
+    const url = URL.createObjectURL(file);
+    $("drop").innerHTML = `<img src="${url}" alt="Photo choisie">`;
+    setStatus(session ? "Photo chargée. Cliquez sur Détecter." : "Photo chargée ; le modèle finit de se télécharger.");
+    updateButton();
+    if (session) run();
+  } catch (e) { setStatus(`Image illisible : ${e.message}`, true); }
+}
+
+function draw(dets) {
+  const cv = $("result"), { w, h } = image;
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext("2d");
+  ctx.drawImage(image.canvas, 0, 0);
+  const lw = Math.max(2, Math.round(Math.max(w, h) / 300));
+  const fs = Math.max(12, Math.round(Math.max(w, h) / 45));
+  ctx.lineWidth = lw;
+  for (const d of dets) {
+    const [x1, y1, x2, y2] = d.box;
+    ctx.strokeStyle = COLORS[d.label];
+    ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  }
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.textBaseline = "top";
+  const texts = dets.map((d) => `${d.label} ${fmt(d.score)}`);
+  const sizes = texts.map((t) => [ctx.measureText(t).width + 8, fs + 8]);
+  placeLabels(dets.map((d) => d.box), sizes).forEach((r, i) => {
+    ctx.fillStyle = COLORS[dets[i].label];
+    ctx.fillRect(r[0], r[1], r[2] - r[0], r[3] - r[1]);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(texts[i], r[0] + 4, r[1] + 4);
+  });
+}
+
+function table(dets) {
+  $("rows").innerHTML = dets.length
+    ? dets.map((d) => `<tr><td><span class="swatch" style="background:${COLORS[d.label]};vertical-align:-2px"></span> ${d.label}</td>`
+        + `<td>${DESCRIPTIONS[d.label]}</td><td class="num">${fmt(d.score, 3)}</td></tr>`).join("")
+    : `<tr><td colspan="3" class="empty">Aucune dégradation au-dessus du seuil.</td></tr>`;
+}
+
+async function run() {
+  if (!session || !image) return;
+  $("run").disabled = true;
+  setStatus("Détection en cours…");
+  await new Promise((r) => setTimeout(r, 20)); // laisse le navigateur afficher l'état
+  try {
+    const { detections, ms } = await detect(ort, session, image.data, image.w, image.h, Number($("conf").value), 4);
+    draw(detections); table(detections);
+    setStatus(`${detections.length} dégradation(s) détectée(s) en ${Math.round(ms)} ms, dans votre navigateur.`);
+  } catch (e) { setStatus(`Erreur pendant la détection : ${e.message}`, true); }
+  updateButton();
+}
+
+$("drop").addEventListener("click", () => $("file").click());
+$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+$("file").addEventListener("change", (e) => loadImage(e.target.files[0]));
+for (const ev of ["dragenter", "dragover"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) $("drop").addEventListener(ev, (e) => { e.preventDefault(); $("drop").classList.remove("over"); });
+$("drop").addEventListener("drop", (e) => loadImage(e.dataTransfer.files[0]));
+$("conf").addEventListener("input", () => { $("confv").textContent = fmt(Number($("conf").value)); });
+$("conf").addEventListener("change", () => { if (image) run(); });
+$("run").addEventListener("click", run);
+loadModel();
+</script>
+</body>
+</html>

@@ -18,6 +18,7 @@ from roadshift.serve.api import DESCRIPTIONS
 from roadshift.serve.detector import DEFAULT_CONF, Detector
 
 COLORS = {"D00": "#2a78d6", "D10": "#eb6834", "D20": "#1baf7a", "D40": "#c22f7a"}
+SOURCE_URL = "https://github.com/YounesElMajdoubi/road-damage-shift"
 
 
 def annotate(img_rgb: np.ndarray, detections: list[dict]) -> Image.Image:
@@ -56,7 +57,7 @@ def rows(detections: list[dict]) -> list[list]:
     return [[d["label"], DESCRIPTIONS.get(d["label"], ""), round(d["score"], 3)] for d in detections]
 
 
-def build(detector: Detector):
+def build(detector: Detector, source_url: str = SOURCE_URL):
     import gradio as gr
 
     def run(image, conf):
@@ -82,8 +83,9 @@ def build(detector: Detector):
                 msg = gr.Markdown()
                 table = gr.Dataframe(headers=["classe", "description", "score"], label="Détail")
         btn.click(run, [inp, conf], [out_img, table, msg])
-        gr.Markdown("Limites : modèle entraîné sur 3 pays ; performances mesurées par pays dans le README. "
-                    "Outil de démonstration, pas un système d'inspection certifié.")  # fmt: skip
+        gr.Markdown("Limites : modèle entraîné sur 3 pays, sur des vues de la route en perspective (les gros plans "
+                    "sont mal reconnus) ; performances mesurées par pays dans le README. Outil de démonstration, pas "
+                    f"un système d'inspection certifié. Code source (AGPL-3.0) : {source_url}")  # fmt: skip
     return demo
 
 

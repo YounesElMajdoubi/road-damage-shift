@@ -25,6 +25,17 @@ jobs:
       - name: Tests
         run: pytest
 
+  web:
+    # Détecteur JavaScript de la démo en ligne (space/detector.js) : mêmes cas que les tests Python du service.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests
+        run: node --test tests/web/detector.test.mjs
+
   docker:
     # Construit l'image de l'API et vérifie qu'elle répond, avec un mini-modèle ONNX (le vrai n'est pas versionné).
     runs-on: ubuntu-latest
