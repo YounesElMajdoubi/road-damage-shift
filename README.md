@@ -2,7 +2,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU). Restent : référence zero-shot, analyse d'erreurs, API, démo. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) et référence zero-shot (S4). Restent : analyse d'erreurs, API, démo. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
 
 ## Questions de recherche
 
@@ -203,6 +203,24 @@ Même CPU Kaggle, mêmes réglages qu'en Q3 ; référence : ONNX FP32. Sources :
 - **La conclusion de Q3 tient** : sur ce CPU, la version à déployer est l'ONNX FP32. Pistes non testées : calibration par percentile ou entropie, analyse couche par couche de la sensibilité à la quantification, entraînement avec quantification simulée (QAT).
 - La latence FP32 est de 197 ms ici contre 204 ms en Q3 : environ 3 % de variation d'un run à l'autre sur la même machine Kaggle.
 
+## Résultats S4 : référence zero-shot
+
+Grounding DINO et Florence-2, **sans entraînement**, contre YOLO11s (S1, seed 42), sur les mêmes images. Le contrôle YOLO11s redonne exactement S1 (0,368 et 0,412). Le notebook a tourné deux fois (la première session a été perdue avant le téléchargement) : les 12 scores principaux sont identiques à la 4e décimale. Sources : `results/zeroshot_*.csv`.
+
+| mAP@50 (F1) | Test source | États-Unis | Test source, toutes classes | États-Unis, toutes classes |
+|---|---:|---:|---:|---:|
+| YOLO11s (entraîné, S1) | 0,368 (0,428) | 0,412 (0,497) | 0,418 (0,446) | 0,499 (0,527) |
+| Grounding DINO base | 0,022 (0,085) | 0,071 (0,185) | 0,058 (0,148) | 0,263 (0,357) |
+| Florence-2 large | 0,002 (0,017) | 0,001 (0,006) | 0,006 (0,038) | 0,002 (0,040) |
+
+**Ce que montrent ces mesures** :
+
+- **Sans entraînement, on est loin du compte.** Aux États-Unis, YOLO11s devance Grounding DINO de +0,341 [+0,297 ; +0,392] en mAP@50 par classe et de +0,312 [+0,288 ; +0,333] en F1. Toutes les comparaisons avec YOLO11s sont significatives, sur les deux jeux et dans les deux lectures.
+- **Grounding DINO trouve une partie des dégâts mais en reconnaît mal le type** : aux États-Unis, 0,071 par classe contre 0,263 toutes classes confondues. Même sur cette lecture plus facile, YOLO11s garde +0,236 [+0,211 ; +0,260] en mAP@50 et +0,170 [+0,147 ; +0,193] en F1.
+- **Florence-2 échoue presque complètement** : F1 ≤ 0,04 même toutes classes confondues. Ce n'est pas seulement l'absence de score par boîte : il renvoie des boîtes pour presque chaque phrase, y compris sur les images sans aucun dégât (4,8 boîtes par image en moyenne sur les images saines du test Tchéquie), et elles tombent rarement sur un dégât.
+- **Grounding DINO fait nettement mieux aux États-Unis que sur le test source** (+0,205 [+0,185 ; +0,226] toutes classes confondues). Hypothèse formulée après le premier résultat, avant ce test : le test source compte 48 % d'images sans dégât (0 % aux États-Unis), sources de fausses alertes. Testée par pays sur les images avec au moins un dégât (`results/zeroshot_scores_by_country.csv`, prédictions filtrées, sans nouvelle inférence) : retirer les routes saines aide (toutes classes confondues : Tchéquie 0,033 → 0,083, Inde 0,045 → 0,074, Japon 0,094 → 0,117), mais reste loin de 0,263. **L'hypothèse n'explique qu'une partie de l'écart.** Ni la taille des boîtes (aire médiane 1,7 % de l'image aux États-Unis, 1,1 à 2,8 % ailleurs) ni le mélange des classes ne l'expliquent non plus : même en fissures longitudinales (D00), Grounding DINO obtient 0,185 aux États-Unis contre 0,043 à 0,078 ailleurs. La cause reste inexpliquée.
+- **Conclusion pratique** : avec ces phrases, un détecteur zero-shot ne remplace pas un détecteur entraîné, même entraîné sur d'autres pays. Le constat porte sur un seul jeu de phrases (voir Limites).
+
 ## Reproduire
 
 ```bash
@@ -217,7 +235,7 @@ python -m roadshift.eval.compare --run yolo11s=<run_yolo> --run rtdetr_l=<run_rt
 ```
 Q1 : `notebooks/02_fewshot_kaggle.ipynb` (`MODE = "target_only"` ou `"replay"`), puis `python -m roadshift.fewshot.gains` et `python -m roadshift.fewshot.plot`.
 Q2 : `notebooks/03_blur_kaggle.ipynb` (jeux floutés : `python -m roadshift.blur.build` ; rapport : `python -m roadshift.blur.report`).
-Zero-shot (S4) : `notebooks/06_zeroshot_kaggle.ipynb` (GPU), ou `python -m roadshift.zeroshot.run --model grounding_dino --data <dataset> --out runs_zeroshot/grounding_dino` (extra `zeroshot`), puis `roadshift.eval.report` / `compare` avec `--agnostic` pour la lecture toutes classes confondues.
+Zero-shot (S4) : `notebooks/06_zeroshot_kaggle.ipynb` (GPU), ou `python -m roadshift.zeroshot.run --model grounding_dino --data <dataset> --out runs_zeroshot/grounding_dino` (extra `zeroshot`), puis `roadshift.eval.report` / `compare` avec `--agnostic` pour la lecture toutes classes confondues ; tests par pays sans nouvelle inférence : `python -m roadshift.eval.subsets --run <run> --data <dataset> --to-tags test_Japan test_Japan_pos ...`.
 Q3 : `notebooks/04_deploy_cpu_kaggle.ipynb` (CPU seul) ; Q3b : `notebooks/05_int8_variants_kaggle.ipynb` ; latence sur une autre machine :
 ```bash
 python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yolo11s_s1_int8.onnx --threads <cœurs> --out results/deploy_latency_pc.csv
@@ -237,6 +255,8 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 - **Q2, le niveau « net » n'a ni bruit ni réenregistrement JPEG** : la chute entre « net » et 9 px mêle le flou et ces deux dégradations légères.
 - **Q2, augmentation contre Wiener non appariée** : les prédictions image par image n'ont pas été exportées ; seuls les cas où les IC sont disjoints sont retenus, ce qui est prudent mais peut manquer des écarts réels.
 - **Q2, un seul entraînement augmenté** (seed 42), avec Ultralytics 8.4.218 alors que le modèle S1 a été entraîné avec 8.4.216 ; même recette par ailleurs. La combinaison augmentation + Wiener et l'estimation du noyau de flou n'ont pas été testées.
+- **Zero-shot, un seul jeu de phrases**, fixé a priori et jamais ajusté : d'autres formulations (synonymes, descriptions plus longues) pourraient faire mieux, mais les choisir sur un jeu de test serait tricher. Florence-2 n'a pas de score par boîte, ce qui pénalise son mAP (son F1 est la lecture juste).
+- **Zero-shot, révision exacte des poids non enregistrée pour ce run** (`transformers` 5 n'expose plus le commit du checkpoint ; corrigé pour les runs suivants). Run du 2 décembre 2026, identifiants `IDEA-Research/grounding-dino-base` et `florence-community/Florence-2-large`. Ultralytics 8.4.225 pour la réévaluation de YOLO11s (contrôle identique à S1).
 - **Q3, un seul CPU mesuré** (Kaggle, Xeon 2,20 GHz) : le gain de vitesse de l'INT8 dépend des instructions du processeur. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
 
 ## Licences

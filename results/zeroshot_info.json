@@ -1,0 +1,65 @@
+{
+  "models": {
+    "grounding_dino": {
+      "model": "grounding_dino",
+      "hf_id": "IDEA-Research/grounding-dino-base",
+      "revision": null,
+      "phrases": [
+        "longitudinal crack",
+        "transverse crack",
+        "alligator crack",
+        "pothole"
+      ],
+      "tags": {
+        "source_val": {
+          "n_images": 1349,
+          "n_boxes": 404700,
+          "s_per_image": 0.4765
+        },
+        "source_test": {
+          "n_images": 1300,
+          "n_boxes": 390000,
+          "s_per_image": 0.4769
+        },
+        "test_United_States": {
+          "n_images": 1005,
+          "n_boxes": 301500,
+          "s_per_image": 0.4759
+        }
+      }
+    },
+    "florence2": {
+      "model": "florence2",
+      "hf_id": "florence-community/Florence-2-large",
+      "revision": null,
+      "phrases": [
+        "longitudinal crack",
+        "transverse crack",
+        "alligator crack",
+        "pothole"
+      ],
+      "tags": {
+        "source_val": {
+          "n_images": 1349,
+          "n_boxes": 5970,
+          "s_per_image": 0.976
+        },
+        "source_test": {
+          "n_images": 1300,
+          "n_boxes": 5759,
+          "s_per_image": 0.9724
+        },
+        "test_United_States": {
+          "n_images": 1005,
+          "n_boxes": 4240,
+          "s_per_image": 0.9404
+        }
+      }
+    }
+  },
+  "seconds": {
+    "yolo11s": 75.6,
+    "grounding_dino": 1761.3,
+    "florence2": 3554.4
+  }
+}

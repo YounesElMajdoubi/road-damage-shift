@@ -54,7 +54,17 @@ def load_model(name: str, mcfg: dict, device: str):
         model = Florence2ForConditionalGeneration.from_pretrained(mcfg["hf_id"], dtype=torch.float16)
     else:
         raise ValueError(name)
-    return proc, model.to(device).eval(), getattr(model.config, "_commit_hash", None)
+    return proc, model.to(device).eval(), model_revision(mcfg["hf_id"])
+
+
+def model_revision(hf_id: str) -> str | None:
+    """Commit du dépôt Hugging Face au moment du run (transformers 5 n'expose plus config._commit_hash)."""
+    try:
+        from huggingface_hub import HfApi
+
+        return HfApi().model_info(hf_id).sha
+    except Exception:  # hors ligne : le run continue, la révision reste inconnue
+        return None
 
 
 def grounding_dino_predict(proc, model, paths: list[Path], phrases: list[str], mcfg: dict, device: str) -> list[dict]:

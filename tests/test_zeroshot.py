@@ -166,3 +166,24 @@ def test_grounding_dino_glue_on_a_tiny_random_model(raw_root, tmp_path, cfg):
         for cls, xyxy, sc in preds.values():
             assert len(cls) <= 5 and set(cls) <= {0, 1, 2, 3} and (xyxy[:, 2:] >= xyxy[:, :2]).all()
             assert (np.diff(sc) <= 0).all() or len(sc) == 1
+
+
+def test_subset_predictions_filters_source_test(raw_root, tmp_path, cfg):
+    from roadshift.data.convert import run as convert
+    from roadshift.eval.metrics import read_image_list
+    from roadshift.eval.subsets import subset_predictions
+
+    data = tmp_path / "data"
+    convert(cfg, raw_root, data)
+    stems = read_image_list(data / "list_source_test.txt")
+    preds = [{"image_id": s, "category_id": 1, "bbox": [0, 0, 5, 5], "score": 0.5} for s in stems for _ in range(2)]
+    run = tmp_path / "run"
+    (run / "eval_source_test").mkdir(parents=True)
+    (run / "eval_source_test" / "predictions.json").write_text(json.dumps(preds))
+    country = [p.stem.removeprefix("list_") for p in data.glob("list_test_*_pos.txt") if "United" not in p.stem][0]
+    counts = subset_predictions(run, data, "source_test", [country])
+    want = set(read_image_list(data / f"list_{country}.txt"))
+    got = json.loads((run / f"eval_{country}" / "predictions.json").read_text())
+    assert counts[country] == 2 * len(want) and {p["image_id"] for p in got} == want
+    with pytest.raises(ValueError, match="sous-ensemble"):
+        subset_predictions(run, data, "source_test", ["test_United_States"])
