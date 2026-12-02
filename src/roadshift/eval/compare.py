@@ -23,8 +23,10 @@ METRICS = ("mAP50", "F1")
 
 
 def compare(runs: dict[str, Path], data: Path, tags: list[str], target: str, n_boot: int = 1000, seed: int = 0,
-            agnostic: bool = False, pairs: list[tuple[str, str]] | None = None):  # fmt: skip
-    """pairs : comparaisons appariées à calculer (défaut : toutes les paires)."""
+            agnostic: bool = False, pairs: list[tuple[str, str]] | None = None,
+            metrics: tuple[str, ...] = METRICS):  # fmt: skip
+    """pairs : comparaisons appariées à calculer (défaut : toutes les paires) ; metrics : parmi mAP50, F1,
+    precision, recall."""
     sizes = load_sizes(data / "manifest.csv")
     conf = {m: best_f1_threshold(build_table(d, data, "source_val", sizes, agnostic)) for m, d in runs.items()}
     tables = {(m, t): build_table(d, data, t, sizes, agnostic) for m, d in runs.items() for t in tags}
@@ -38,11 +40,11 @@ def compare(runs: dict[str, Path], data: Path, tags: list[str], target: str, n_b
 
     for ma, mb in pairs or list(combinations(runs, 2)):
         for t in tags:
-            for met in METRICS:
+            for met in metrics:
                 r = paired_bootstrap_diff(tables[(ma, t)], tables[(mb, t)], conf[ma], conf[mb], met, n_boot, seed)
                 add("model_paired", t, met, ma, mb, r)
     for m in runs:
-        for met in METRICS:
+        for met in metrics:
             r = unpaired_bootstrap_diff(tables[(m, target)], tables[(m, "source_test")], conf[m], met, n_boot, seed)
             add("target_minus_source", f"{target} - source_test", met, m, m, r)
     return rows
