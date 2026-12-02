@@ -4,7 +4,7 @@ Fiche rédigée selon la structure de Mitchell et al., *Model Cards for Model Re
 
 ## En bref
 
-Détecteur de dégradations de chaussée sur des photos prises depuis un véhicule. Quatre classes : **D00** fissure longitudinale, **D10** fissure transversale, **D20** faïençage, **D40** nid-de-poule. Entraîné sur trois pays (Japon, Inde, Tchéquie), évalué aussi sur un pays jamais vu (États-Unis). Version déployée : ONNX FP32, exécutée sur CPU sans PyTorch.
+Détecteur de dégradations de chaussée sur des photos prises depuis un véhicule. Quatre classes : **D00** fissure longitudinale, **D10** fissure transversale, **D20** faïençage, **D40** nid-de-poule. Entraîné sur trois pays (Japon, Inde, Tchéquie), évalué aussi sur un pays jamais vu (États-Unis). Version déployée : ONNX FP32, exécutée sur CPU sans PyTorch ; démo en ligne, dans le navigateur : https://huggingface.co/spaces/YounesElMajdoubi/road-damage-shift.
 
 | | Test source (Japon + Inde + Tchéquie) | États-Unis (jamais vu) |
 |---|---:|---:|

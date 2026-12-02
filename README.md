@@ -1,5 +1,7 @@
 # road-damage-shift
 
+**Démo en ligne : [huggingface.co/spaces/YounesElMajdoubi/road-damage-shift](https://huggingface.co/spaces/YounesElMajdoubi/road-damage-shift)** (le modèle tourne dans le navigateur, aucune installation).
+
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
 > Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo et [fiche du modèle](MODEL_CARD.md).
@@ -294,7 +296,7 @@ docker run --rm -p 8000:8000 -v "$PWD/models:/models:ro" road-damage-shift-api
 
 La CI construit l'image Docker à chaque push et vérifie qu'elle répond (mini-modèle ONNX aux boîtes connues, `tests/tiny_yolo.py`).
 
-**Démo en ligne** (page statique, Hugging Face Spaces) : le même modèle ONNX tourne **dans le navigateur** avec onnxruntime-web, sans serveur ; la photo ne quitte pas l'appareil. Le prétraitement et le post-traitement sont portés en JavaScript (`space/detector.js`) et vérifiés contre le détecteur Python sur le vrai modèle : détections identiques sur une vraie photo de route (4 au seuil 0,18, 25 au seuil 0,05 : mêmes classes, scores à 0,001 près, boîtes à 0,1 pixel près) ; sur 7 tailles d'images à des seuils quasi nuls, 1 047 boîtes sur 1 052 identiques. Seul écart connu : le redimensionnement reproduit celui d'OpenCV au pixel près, sauf sur la première et la dernière ligne d'une image agrandie (au plus 1 niveau de gris). Tests : `node --test tests/web/detector.test.mjs` (CI).
+**Démo en ligne** ([Hugging Face Spaces](https://huggingface.co/spaces/YounesElMajdoubi/road-damage-shift), page statique) : le même modèle ONNX tourne **dans le navigateur** avec onnxruntime-web, sans serveur ; la photo ne quitte pas l'appareil. Le prétraitement et le post-traitement sont portés en JavaScript (`space/detector.js`) et vérifiés contre le détecteur Python sur le vrai modèle : détections identiques sur une vraie photo de route (4 au seuil 0,18, 25 au seuil 0,05 : mêmes classes, scores à 0,001 près, boîtes à 0,1 pixel près) ; sur 7 tailles d'images à des seuils quasi nuls, 1 047 boîtes sur 1 052 identiques. Seul écart connu : le redimensionnement reproduit celui d'OpenCV au pixel près, sauf sur la première et la dernière ligne d'une image agrandie (au plus 1 niveau de gris). Tests : `node --test tests/web/detector.test.mjs` (CI).
 
 **Démo locale** (Gradio) : déposer une photo, voir les dégradations encadrées avec leur classe et leur score, régler le seuil.
 
