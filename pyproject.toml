@@ -14,7 +14,11 @@ dependencies = ["pillow>=10", "pyyaml>=6", "numpy>=1.24", "scipy>=1.10"]
 
 [project.optional-dependencies]
 train = ["ultralytics", "mlflow", "pandas", "matplotlib", "onnx>=1.15", "onnxruntime>=1.17", "sympy"]
-dev = ["pytest>=8", "ruff>=0.6", "onnx>=1.15", "onnxruntime>=1.17", "sympy", "matplotlib", "pandas"]
+dev = ["pytest>=8", "ruff>=0.6", "onnx>=1.15", "onnxruntime>=1.17", "sympy", "matplotlib", "pandas",
+       "fastapi", "httpx", "python-multipart", "opencv-python-headless"]
+# Service d'inférence (image Docker légère : ni PyTorch ni Ultralytics).
+serve = ["onnxruntime>=1.17", "opencv-python-headless", "fastapi", "uvicorn", "python-multipart"]
+demo = ["roadshift[serve]", "gradio"]
 zeroshot = ["torch", "transformers==5.24.1", "pillow"]
 
 [project.scripts]
@@ -34,3 +38,7 @@ extend-exclude = ["notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.flake8-bugbear]
+# Injection de dépendances FastAPI : appels en valeur par défaut, c'est l'usage prévu.
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Query"]

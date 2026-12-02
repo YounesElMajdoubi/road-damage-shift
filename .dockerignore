@@ -1,0 +1,17 @@
+.git
+.github
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.venv
+venv
+notebooks
+results
+tests
+models
+mlruns
+mlflow.db
+*.zip
+*.onnx
+*.pt

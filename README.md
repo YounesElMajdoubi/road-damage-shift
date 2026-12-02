@@ -2,7 +2,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU), référence zero-shot et analyse d'erreurs chiffrée (S4). Restent : contraste et galerie, API, démo. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs chiffrée, API et démo. Restent : contraste et galerie, fiche du modèle. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
 
 ## Questions de recherche
 
@@ -267,6 +267,32 @@ Au seuil du F1 (0,18). Sources : `results/errors/errors_summary.csv` (parts et I
 - **Un doublon sur cinq fausses alertes aux États-Unis** : deux boîtes de même classe sur le même dégât, que la NMS d'Ultralytics (IoU 0,7) laisse passer.
 - Galerie : [X] (planches `results/errors/gallery_*.png`, notebook 07).
 
+## API et démo
+
+Le modèle déployé est l'**ONNX FP32** retenu en Q3. Le service n'utilise ni PyTorch ni Ultralytics : onnxruntime, numpy et OpenCV seulement (`src/roadshift/serve/`). Le prétraitement (letterbox) et le post-traitement (seuil, NMS par classe, retour aux coordonnées de l'image) d'Ultralytics y sont réécrits. **Équivalence vérifiée sur le vrai modèle** : 1 052 boîtes sur 1 052 identiques à celles d'Ultralytics (même classe, score à 0,002 près, coordonnées à 0,05 pixel près), sur 7 tailles d'images dont 5 non carrées ; le test `tests/test_serve.py` refait cette comparaison sur un mini-modèle quand Ultralytics est installé.
+
+**API** (FastAPI) : `GET /health`, `GET /model` (classes, seuil, empreinte du modèle), `POST /predict` (photo JPEG, PNG ou WebP ; paramètre `conf`, 0,18 par défaut = seuil du F1). Réponse : boîtes en pixels de l'image d'origine, classe, description, score, temps d'inférence.
+
+```bash
+# en local (le modèle sort du notebook 04)
+pip install -e ".[serve]"
+ROADSHIFT_MODEL=models/yolo11s_s1_fp32.onnx uvicorn roadshift.serve.api:app --port 8000
+curl -F "file=@route.jpg" "http://localhost:8000/predict"
+
+# avec Docker (le modèle est monté en lecture seule, il n'est pas dans l'image)
+docker build -t road-damage-shift-api .
+docker run --rm -p 8000:8000 -v "$PWD/models:/models:ro" road-damage-shift-api
+```
+
+La CI construit l'image Docker à chaque push et vérifie qu'elle répond (mini-modèle ONNX aux boîtes connues, `tests/tiny_yolo.py`).
+
+**Démo** (Gradio) : déposer une photo, voir les dégradations encadrées avec leur classe et leur score, régler le seuil.
+
+```bash
+pip install -e ".[demo]"
+ROADSHIFT_MODEL=models/yolo11s_s1_fp32.onnx python -m roadshift.serve.demo
+```
+
 ## Reproduire
 
 ```bash
@@ -309,7 +335,7 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 
 ## Licences
 
-- Code : AGPL-3.0, par cohérence avec **Ultralytics (AGPL-3.0)**, dont ce projet dépend pour YOLO11 et RT-DETR. Un usage commercial fermé nécessiterait une licence Ultralytics Enterprise.
+- Code : AGPL-3.0, par cohérence avec **Ultralytics (AGPL-3.0)**, dont ce projet dépend pour YOLO11 et RT-DETR. Les poids entraînés relèvent aussi de l'AGPL : exposer l'API à des tiers oblige à leur donner accès au code source (ce dépôt). Un usage commercial fermé nécessiterait une licence Ultralytics Enterprise.
 - Modèles zero-shot (non redistribués, téléchargés depuis Hugging Face) : Grounding DINO (Apache-2.0), Florence-2 (MIT).
 - Données : RDD2022 (Arya et al., 2024), licence **CC BY 4.0**, téléchargées depuis le dépôt figshare officiel (article 21431547, intégrité vérifiée par MD5). Le serveur S3 du challenge n'est plus accessible publiquement.
 

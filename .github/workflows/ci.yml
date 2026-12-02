@@ -24,3 +24,32 @@ jobs:
           ruff format --check .
       - name: Tests
         run: pytest
+
+  docker:
+    # Construit l'image de l'API et vérifie qu'elle répond, avec un mini-modèle ONNX (le vrai n'est pas versionné).
+    runs-on: ubuntu-latest
+    needs: lint-test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Mini-modèle et image de test
+        run: |
+          pip install onnx numpy pillow
+          mkdir -p ci_model
+          python tests/tiny_yolo.py ci_model/yolo11s_s1_fp32.onnx
+          python -c "from PIL import Image; Image.new('RGB', (600, 600), (128, 128, 128)).save('route.jpg')"
+      - name: Build
+        run: docker build -t road-damage-shift-api .
+      - name: Test de fumée
+        run: |
+          docker run -d --name api -p 8000:8000 -v "$PWD/ci_model:/models:ro" road-damage-shift-api
+          for i in $(seq 1 30); do curl -sf localhost:8000/health && break; sleep 1; done
+          curl -sf localhost:8000/health
+          curl -sf -F "file=@route.jpg" localhost:8000/predict > out.json
+          python -c "import json; d = json.load(open('out.json')); labels = [x['label'] for x in d['detections']]; assert labels == ['D20', 'D00'], d; print('ok', labels, d['inference_ms'], 'ms')"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -F 'file=@README.md' localhost:8000/predict)" = "400"
+      - name: Logs du conteneur
+        if: always()
+        run: docker logs api || true
