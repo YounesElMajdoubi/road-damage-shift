@@ -2,7 +2,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) et référence zero-shot (S4). Restent : analyse d'erreurs, API, démo. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU), référence zero-shot et analyse d'erreurs chiffrée (S4). Restent : contraste et galerie, API, démo. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
 
 ## Questions de recherche
 
@@ -61,6 +61,14 @@ Décidé **après** les résultats de Q3 (perte INT8 de −0,145 aux États-Unis
 - Florence-2 ne donne pas de score par boîte : chaque boîte reçoit le score de la séquence générée (une génération par image et par classe, recherche en faisceau à 3). Le classement entre boîtes d'une même génération est donc arbitraire, ce qui pénalise son mAP ; son F1 est la lecture la plus juste.
 - Mêmes images que YOLO11s (S1, seed 42, réévalué dans le même notebook : contrôle), même seuil du F1 choisi sur la validation source de chaque modèle, écarts appariés avec IC 95 %.
 - Deux lectures : **par classe** (protocole habituel) et **« dégradation », toutes classes confondues** (une seule classe, NMS entre classes à IoU 0,7, appliquée de la même façon aux trois modèles), pour séparer « trouver le dégât » de « reconnaître son type ».
+
+### Protocole S4 : analyse d'erreurs (fixé avant les résultats)
+
+- YOLO11s (S1, seed 42), au seuil du F1 choisi sur la validation source (0,18), sur le test source et le test États-Unis ; même appariement que les métriques (même classe, IoU ≥ 0,5).
+- Chaque fausse alerte reçoit une cause, par ordre de priorité : **doublon** (recouvre un dégât de même classe déjà validé), **classe** (recouvre à IoU ≥ 0,5 un dégât d'une autre classe), **localisation** (meilleure IoU avec un dégât entre 0,1 et 0,5), **fond** (ne touche aucun dégât).
+- Chaque dégât manqué aussi : **classe** (trouvé à IoU ≥ 0,5 mais avec une autre classe), **localisation** (atteint à 0,1 ≤ IoU < 0,5), **manqué** (rien ne le touche).
+- Rappel par taille (aire < 0,5 % de l'image, 0,5 à 2 %, > 2 %), par classe et par contraste (écart-type de la luminance dans la boîte, en terciles communs aux deux jeux). IC 95 % par bootstrap des images.
+- Galerie : fausses alertes « fond » de plus haut score, et 8 exemples tirés à graine fixe pour chaque autre catégorie.
 
 ## Résultats S1 : baselines (Japon + Inde + Tchéquie → test source et États-Unis jamais vus)
 
@@ -221,6 +229,44 @@ Grounding DINO et Florence-2, **sans entraînement**, contre YOLO11s (S1, seed 4
 - **Grounding DINO fait nettement mieux aux États-Unis que sur le test source** (+0,205 [+0,185 ; +0,226] toutes classes confondues). Hypothèse formulée après le premier résultat, avant ce test : le test source compte 48 % d'images sans dégât (0 % aux États-Unis), sources de fausses alertes. Testée par pays sur les images avec au moins un dégât (`results/zeroshot_scores_by_country.csv`, prédictions filtrées, sans nouvelle inférence) : retirer les routes saines aide (toutes classes confondues : Tchéquie 0,033 → 0,083, Inde 0,045 → 0,074, Japon 0,094 → 0,117), mais reste loin de 0,263. **L'hypothèse n'explique qu'une partie de l'écart.** Ni la taille des boîtes (aire médiane 1,7 % de l'image aux États-Unis, 1,1 à 2,8 % ailleurs) ni le mélange des classes ne l'expliquent non plus : même en fissures longitudinales (D00), Grounding DINO obtient 0,185 aux États-Unis contre 0,043 à 0,078 ailleurs. La cause reste inexpliquée.
 - **Conclusion pratique** : avec ces phrases, un détecteur zero-shot ne remplace pas un détecteur entraîné, même entraîné sur d'autres pays. Le constat porte sur un seul jeu de phrases (voir Limites).
 
+## Résultats S4 : analyse d'erreurs de YOLO11s
+
+Au seuil du F1 (0,18). Sources : `results/errors/errors_summary.csv` (parts et IC), tables boîte par boîte dans `results/errors/`. Précision et rappel redonnent exactement les F1 de S1 (0,428 et 0,497).
+
+| | Test source | États-Unis |
+|---|---:|---:|
+| Précision | 0,459 [0,431 ; 0,484] | 0,493 [0,474 ; 0,511] |
+| Rappel | 0,401 [0,374 ; 0,428] | 0,501 [0,481 ; 0,522] |
+| **Fausses alertes** (part) | 643 | 1 203 |
+| localisation | 49 % [45 ; 54] | 46 % [43 ; 49] |
+| fond | 30 % [26 ; 35] | 27 % [24 ; 30] |
+| doublon | 15 % [12 ; 18] | 19 % [17 ; 21] |
+| classe | 6 % [4 ; 8] | 8 % [6 ; 10] |
+| **Dégâts manqués** (part) | 815 | 1 165 |
+| manqué (rien ne le touche) | 70 % [66 ; 74] | 65 % [62 ; 68] |
+| localisation | 28 % [24 ; 31] | 29 % [26 ; 32] |
+| classe | 3 % [2 ; 4] | 6 % [4 ; 7] |
+
+| Rappel | Test source | États-Unis |
+|---|---:|---:|
+| petits dégâts (< 0,5 % de l'image) | 0,289 [0,229 ; 0,356] | 0,460 [0,402 ; 0,517] |
+| moyens (0,5 à 2 %) | 0,332 [0,288 ; 0,377] | 0,479 [0,448 ; 0,510] |
+| grands (> 2 %) | 0,494 [0,454 ; 0,537] | 0,534 [0,505 ; 0,566] |
+| D00 fissure longitudinale | 0,409 [0,356 ; 0,462] | 0,597 [0,570 ; 0,623] |
+| D10 fissure transversale | 0,197 [0,144 ; 0,252] | 0,275 [0,239 ; 0,308] |
+| D20 faïençage | 0,571 [0,524 ; 0,622] | 0,705 [0,636 ; 0,778] |
+| D40 nid-de-poule | 0,318 [0,261 ; 0,375] | 0,391 [0,182 ; 0,607] (23 dégâts) |
+| contraste faible / moyen / fort | [X] | [X] |
+
+**Ce que montrent ces mesures** :
+
+- **La plupart des dégâts manqués ne sont pas vus du tout** : deux sur trois ne sont touchés par aucune prédiction, dans les deux domaines. Les confusions de classe sont rares (3 à 6 %).
+- **La localisation est la première cause de fausses alertes** (près de la moitié) et la deuxième de dégâts manqués (environ 28 %) : le modèle trouve la zone abîmée, mais sa boîte recouvre mal celle de l'annotation (IoU médiane de 0,33 pour ces fausses alertes aux États-Unis). Une piste, à vérifier sur la galerie : la façon d'annoter les longues fissures (une boîte ou plusieurs) n'est pas toujours la même.
+- **Les fissures transversales (D10) sont le point faible**, dans les deux domaines (rappel 0,20 et 0,28, le plus bas des quatre classes).
+- **Les petits dégâts sont plus durs sur le test source** (rappel 0,29 contre 0,49 pour les grands, IC disjoints) ; aux États-Unis, l'écart est plus faible (0,46 contre 0,53) et les IC se chevauchent.
+- **Un doublon sur cinq fausses alertes aux États-Unis** : deux boîtes de même classe sur le même dégât, que la NMS d'Ultralytics (IoU 0,7) laisse passer.
+- Galerie : [X] (planches `results/errors/gallery_*.png`, notebook 07).
+
 ## Reproduire
 
 ```bash
@@ -235,6 +281,7 @@ python -m roadshift.eval.compare --run yolo11s=<run_yolo> --run rtdetr_l=<run_rt
 ```
 Q1 : `notebooks/02_fewshot_kaggle.ipynb` (`MODE = "target_only"` ou `"replay"`), puis `python -m roadshift.fewshot.gains` et `python -m roadshift.fewshot.plot`.
 Q2 : `notebooks/03_blur_kaggle.ipynb` (jeux floutés : `python -m roadshift.blur.build` ; rapport : `python -m roadshift.blur.report`).
+Analyse d'erreurs (S4) : `python -m roadshift.eval.errors --run <run YOLO11s> --data <dataset> --conf 0.18 --out-dir results/errors`, puis `notebooks/07_errors_kaggle.ipynb` (sans GPU) pour le contraste et la galerie.
 Zero-shot (S4) : `notebooks/06_zeroshot_kaggle.ipynb` (GPU), ou `python -m roadshift.zeroshot.run --model grounding_dino --data <dataset> --out runs_zeroshot/grounding_dino` (extra `zeroshot`), puis `roadshift.eval.report` / `compare` avec `--agnostic` pour la lecture toutes classes confondues ; tests par pays sans nouvelle inférence : `python -m roadshift.eval.subsets --run <run> --data <dataset> --to-tags test_Japan test_Japan_pos ...`.
 Q3 : `notebooks/04_deploy_cpu_kaggle.ipynb` (CPU seul) ; Q3b : `notebooks/05_int8_variants_kaggle.ipynb` ; latence sur une autre machine :
 ```bash
@@ -257,6 +304,7 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 - **Q2, un seul entraînement augmenté** (seed 42), avec Ultralytics 8.4.218 alors que le modèle S1 a été entraîné avec 8.4.216 ; même recette par ailleurs. La combinaison augmentation + Wiener et l'estimation du noyau de flou n'ont pas été testées.
 - **Zero-shot, un seul jeu de phrases**, fixé a priori et jamais ajusté : d'autres formulations (synonymes, descriptions plus longues) pourraient faire mieux, mais les choisir sur un jeu de test serait tricher. Florence-2 n'a pas de score par boîte, ce qui pénalise son mAP (son F1 est la lecture juste).
 - **Zero-shot, révision exacte des poids non enregistrée pour ce run** (`transformers` 5 n'expose plus le commit du checkpoint ; corrigé pour les runs suivants). Run du 2 décembre 2026, identifiants `IDEA-Research/grounding-dino-base` et `florence-community/Florence-2-large`. Ultralytics 8.4.225 pour la réévaluation de YOLO11s (contrôle identique à S1).
+- **Analyse d'erreurs à un seul seuil** (0,18, celui du F1) et pour un seul modèle (seed 42) : la répartition des causes change avec le seuil.
 - **Q3, un seul CPU mesuré** (Kaggle, Xeon 2,20 GHz) : le gain de vitesse de l'INT8 dépend des instructions du processeur. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
 
 ## Licences

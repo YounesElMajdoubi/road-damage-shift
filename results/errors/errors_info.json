@@ -1,0 +1,19 @@
+{
+  "conf": 0.18,
+  "eval_sets": [
+    "source_test",
+    "test_United_States"
+  ],
+  "iou_match": 0.5,
+  "iou_background": 0.1,
+  "size_bins_pct": [
+    0.5,
+    2.0
+  ],
+  "n_boot": 1000,
+  "gallery": {
+    "per_category": 8,
+    "seed": 42
+  },
+  "contrast_bins": "terciles"
+}

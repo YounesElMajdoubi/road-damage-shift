@@ -152,3 +152,21 @@ zeroshot:
       batch: 8
       num_beams: 3
       max_new_tokens: 1024
+
+errors:
+  # Analyse d'erreurs (S4), fixée AVANT tout résultat. Modèle : YOLO11s S1 seed 42, prédictions du notebook 06
+  # (réévaluation de contrôle, identique à S1). Seuil = celui du F1 choisi sur source_val (S1 : 0,18).
+  eval_sets: [source_test, test_United_States]
+  iou_match: 0.5                  # = mAP@50
+  iou_background: 0.1             # en dessous : la prédiction ne touche aucun dégât (« fond »)
+  # Fausse alerte (prédiction >= seuil non validée), par ordre de priorité :
+  #   doublon (IoU >= 0,5 avec un dégât de même classe déjà validé), classe (IoU >= 0,5 avec un dégât d'une autre
+  #   classe), localisation (meilleure IoU avec un dégât entre 0,1 et 0,5), fond (IoU < 0,1 avec tout dégât).
+  # Dégât manqué, par ordre de priorité : classe (prédit avec IoU >= 0,5 mais autre classe), localisation
+  #   (une prédiction l'atteint avec 0,1 <= IoU < 0,5), manqué (rien).
+  size_bins_pct: [0.5, 2.0]       # aire de la boîte en % de l'image : petite < 0,5 ; moyenne ; grande > 2
+  n_boot: 1000                    # IC bootstrap par image
+  gallery: {per_category: 8, seed: 42}
+  # Contraste d'un dégât (calculé sur Kaggle, seule étape qui lit les pixels) : écart-type de la luminance
+  # (0-255) dans la boîte ; rappel par tercile, terciles calculés sur tous les dégâts des deux jeux réunis.
+  contrast_bins: terciles
