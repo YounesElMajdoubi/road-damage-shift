@@ -2,7 +2,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo et [fiche du modèle](MODEL_CARD.md). Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo et [fiche du modèle](MODEL_CARD.md).
 
 ## Questions de recherche
 
@@ -10,7 +10,7 @@ Détection de dégradations de chaussée (fissures longitudinales D00, transvers
 |---|----------|-------------------|
 | Q1 | Combien d'images annotées du pays cible faut-il pour récupérer la performance ? (0 / 50 / 200 / 500) | Coût **estimé** (modèle publié, non mesuré) : 3,3–12,1 h pour 500 images |
 | Q2 | Le flou de bougé : défloutage Wiener avant détection ou augmentation par flou à l'entraînement ? | Wiener : 365 ms/image (médiane, CPU), en plus de la détection |
-| Q3 | Quelle perte de précision pour quel gain de latence en ONNX / INT8 sur CPU ? | Latence CPU (Kaggle, 4 threads) : 204 ms/image en ONNX FP32, 183 ms en INT8 ; PC personnel : [X] |
+| Q3 | Quelle perte de précision pour quel gain de latence en ONNX / INT8 sur CPU ? | Latence CPU (Kaggle, 4 threads) : 204 ms/image en ONNX FP32, 183 ms en INT8 ; PC personnel (AMD, 4 threads) : 123 ms en ONNX FP32 |
 
 ## Protocole
 
@@ -210,6 +210,7 @@ Même CPU Kaggle, mêmes réglages qu'en Q3 ; référence : ONNX FP32. Sources :
 - **Garder la tête en FP32 supprime tout gain de vitesse** (200 à 204 ms, contre 197 en FP32) et ajoute 2,4 Mo.
 - **La conclusion de Q3 tient** : sur ce CPU, la version à déployer est l'ONNX FP32. Pistes non testées : calibration par percentile ou entropie, analyse couche par couche de la sensibilité à la quantification, entraînement avec quantification simulée (QAT).
 - La latence FP32 est de 197 ms ici contre 204 ms en Q3 : environ 3 % de variation d'un run à l'autre sur la même machine Kaggle.
+- **Sur un PC personnel** (processeur AMD « Family 25 Model 80 », 4 threads, même outil de mesure) : ONNX FP32 en 123 ms par image en médiane (p90 155 ms), soit 8,1 images par seconde. Seule la version FP32, celle qui est déployée, a été mesurée sur ce PC (`results/deploy_latency_pc.csv`).
 
 ## Résultats S4 : référence zero-shot
 
@@ -339,7 +340,7 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 - **Zero-shot, révision exacte des poids non enregistrée pour ce run** (`transformers` 5 n'expose plus le commit du checkpoint ; corrigé pour les runs suivants). Run du 2 décembre 2026, identifiants `IDEA-Research/grounding-dino-base` et `florence-community/Florence-2-large`. Ultralytics 8.4.225 pour la réévaluation de YOLO11s (contrôle identique à S1).
 - **Analyse d'erreurs, mesure du contraste confondue** avec la taille de la boîte et la classe (voir les résultats) ; une mesure locale (dégât contre chaussée voisine) serait plus juste.
 - **Analyse d'erreurs à un seul seuil** (0,18, celui du F1) et pour un seul modèle (seed 42) : la répartition des causes change avec le seuil.
-- **Q3, un seul CPU mesuré** (Kaggle, Xeon 2,20 GHz) : le gain de vitesse de l'INT8 dépend des instructions du processeur. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
+- **Q3, deux CPU mesurés** (Kaggle, Xeon 2,20 GHz ; un PC AMD, FP32 seulement) : le gain de vitesse de l'INT8 dépend des instructions du processeur et n'a été mesuré que sur Kaggle. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
 
 ## Licences
 

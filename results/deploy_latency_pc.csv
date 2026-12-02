@@ -1,0 +1,2 @@
+model,backend,size_MB,size_bytes,threads,imgsz,warmup,runs,ms_median,ms_p90,ms_mean,fps_median,cpu,os
+yolo11s_s1_fp32.onnx,onnxruntime 1.32.0,37.93,37932964,4,640,20,200,123.16,155.39,126.15,8.1,"AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",Windows-11-10.0.26200-SP0
