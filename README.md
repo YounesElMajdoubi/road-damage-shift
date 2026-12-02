@@ -2,7 +2,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs chiffrée, API et démo. Restent : contraste et galerie, fiche du modèle. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API et démo. Reste : fiche du modèle. Les `[X]` restants seront remplacés par des résultats d'exécutions réelles tracées dans MLflow.
 
 ## Questions de recherche
 
@@ -256,7 +256,9 @@ Au seuil du F1 (0,18). Sources : `results/errors/errors_summary.csv` (parts et I
 | D10 fissure transversale | 0,197 [0,144 ; 0,252] | 0,275 [0,239 ; 0,308] |
 | D20 faïençage | 0,571 [0,524 ; 0,622] | 0,705 [0,636 ; 0,778] |
 | D40 nid-de-poule | 0,318 [0,261 ; 0,375] | 0,391 [0,182 ; 0,607] (23 dégâts) |
-| contraste faible / moyen / fort | [X] | [X] |
+| contraste faible (< 14,3) | 0,346 [0,305 ; 0,387] | 0,547 [0,512 ; 0,588] |
+| contraste moyen | 0,398 [0,344 ; 0,458] | 0,531 [0,499 ; 0,566] |
+| contraste fort (> 20,5) | 0,472 [0,426 ; 0,520] | 0,427 [0,395 ; 0,460] |
 
 **Ce que montrent ces mesures** :
 
@@ -265,7 +267,12 @@ Au seuil du F1 (0,18). Sources : `results/errors/errors_summary.csv` (parts et I
 - **Les fissures transversales (D10) sont le point faible**, dans les deux domaines (rappel 0,20 et 0,28, le plus bas des quatre classes).
 - **Les petits dégâts sont plus durs sur le test source** (rappel 0,29 contre 0,49 pour les grands, IC disjoints) ; aux États-Unis, l'écart est plus faible (0,46 contre 0,53) et les IC se chevauchent.
 - **Un doublon sur cinq fausses alertes aux États-Unis** : deux boîtes de même classe sur le même dégât, que la NMS d'Ultralytics (IoU 0,7) laisse passer.
-- Galerie : [X] (planches `results/errors/gallery_*.png`, notebook 07).
+- **Le contraste joue en sens inverse selon le jeu** : sur le test source, les dégâts les plus contrastés sont mieux détectés (0,35 → 0,47) ; aux États-Unis, ils le sont moins (0,55 → 0,43), IC disjoints dans les deux cas. Découpage descriptif, non prévu au protocole : la mesure retenue (écart-type de la luminance dans la boîte) augmente aussi avec la taille de la boîte et dépend de la classe. Côté source, la hausse vient surtout du faïençage (D20, plus fréquent et mieux détecté parmi les dégâts contrastés) ; aux États-Unis, la baisse se voit à l'intérieur même des deux classes majoritaires (D00 0,67 → 0,50, D10 0,32 → 0,17). **Cause inexpliquée** ; cette mesure du contraste n'est pas une mesure propre de la visibilité.
+- **Galerie** (`results/errors/gallery_*.jpg`, 8 exemples par catégorie, lecture qualitative, pas un comptage) : les fausses alertes de localisation montrent souvent une grande boîte prédite là où l'annotation découpe un réseau de fissures en plusieurs petites boîtes, ou l'inverse, ce qui va dans le sens de la piste ci-dessus ; plusieurs fausses alertes « fond » tombent sur des éléments de chaussée (plaque d'égout prise pour un nid-de-poule, ombres, rapiéçages) ; les dégâts manqués sont surtout de fines fissures transversales, souvent lointaines.
+
+![Fausses alertes de localisation, États-Unis](results/errors/gallery_test_United_States_fausse_alerte_localisation.jpg)
+
+*Vert : dégâts annotés ; orange : prédictions au seuil 0,18 ; trait épais : l'exemple. Images RDD2022 (CC BY 4.0) ; celles des États-Unis proviennent de Google Street View.*
 
 ## API et démo
 
@@ -330,6 +337,7 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 - **Q2, un seul entraînement augmenté** (seed 42), avec Ultralytics 8.4.218 alors que le modèle S1 a été entraîné avec 8.4.216 ; même recette par ailleurs. La combinaison augmentation + Wiener et l'estimation du noyau de flou n'ont pas été testées.
 - **Zero-shot, un seul jeu de phrases**, fixé a priori et jamais ajusté : d'autres formulations (synonymes, descriptions plus longues) pourraient faire mieux, mais les choisir sur un jeu de test serait tricher. Florence-2 n'a pas de score par boîte, ce qui pénalise son mAP (son F1 est la lecture juste).
 - **Zero-shot, révision exacte des poids non enregistrée pour ce run** (`transformers` 5 n'expose plus le commit du checkpoint ; corrigé pour les runs suivants). Run du 2 décembre 2026, identifiants `IDEA-Research/grounding-dino-base` et `florence-community/Florence-2-large`. Ultralytics 8.4.225 pour la réévaluation de YOLO11s (contrôle identique à S1).
+- **Analyse d'erreurs, mesure du contraste confondue** avec la taille de la boîte et la classe (voir les résultats) ; une mesure locale (dégât contre chaussée voisine) serait plus juste.
 - **Analyse d'erreurs à un seul seuil** (0,18, celui du F1) et pour un seul modèle (seed 42) : la répartition des causes change avec le seuil.
 - **Q3, un seul CPU mesuré** (Kaggle, Xeon 2,20 GHz) : le gain de vitesse de l'INT8 dépend des instructions du processeur. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
 

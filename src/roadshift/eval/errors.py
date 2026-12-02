@@ -253,7 +253,8 @@ def draw_gallery(sel: pd.DataFrame, preds: pd.DataFrame, gt: pd.DataFrame, data:
         fig.suptitle(f"{tag} : {cat.replace('_', ' ')} (vert = annoté, orange = prédit, épais = exemple)",
                      fontsize=10)  # fmt: skip
         fig.tight_layout()
-        f = out_dir / f"gallery_{tag}_{cat}.png"
+        slug = cat.replace("é", "e").replace("â", "a")  # noms ASCII : les accents s'abîment dans les zips Windows
+        f = out_dir / f"gallery_{tag}_{slug}.png"
         fig.savefig(f, dpi=110)
         plt.close(fig)
         files.append(f)
