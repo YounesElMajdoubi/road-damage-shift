@@ -4,7 +4,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo et [fiche du modèle](MODEL_CARD.md).
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo, [fiche du modèle](MODEL_CARD.md) et agent LangGraph de rapport d'inspection.
 
 ## Questions de recherche
 
@@ -303,6 +303,29 @@ La CI construit l'image Docker à chaque push et vérifie qu'elle répond (mini-
 ```bash
 pip install -e ".[demo]"
 ROADSHIFT_MODEL=models/yolo11s_s1_fp32.onnx python -m roadshift.serve.demo
+```
+
+## Agent de rapport d'inspection (LangGraph)
+
+À partir d'un dossier de photos d'une route, l'agent produit un rapport Markdown (synthèse, détections par classe, tronçons, images prioritaires annotées, limites) et un fichier JSON des détections (`src/roadshift/agent/`).
+
+```
+detect → aggregate → write → verify ──(problèmes, essais restants)──→ write
+                                    └─(vérifié, ou essais épuisés)──→ fin (synthèse automatique si échec)
+```
+
+- **detect** : le détecteur ONNX du projet ; les coordonnées GPS et la date des photos sont lues dans leurs métadonnées EXIF quand elles existent.
+- **aggregate** : comptages par classe, tronçons d'images consécutives, images prioritaires (nid-de-poule, puis nombre de détections, puis score : règle simple, pas une mesure de gravité), entièrement en Python.
+- **write** : un modèle de langage (LiteLLM : DeepSeek, Ollama, OpenAI…) rédige la synthèse à partir de ces seuls faits.
+- **verify** : chaque nombre et chaque nom d'image cités doivent figurer dans les faits ; sinon, nouvelle rédaction avec la liste des erreurs (2 au plus), puis, en cas d'échec, synthèse calculée directement à partir des données. Le rapport indique toujours laquelle des deux il contient.
+
+Les tableaux du rapport sont produits par le code, exacts par construction ; seule la synthèse est rédigée. Testé avec de faux modèles de langage au comportement connu (honnête, qui invente une fois puis se corrige, qui invente toujours) et, de bout en bout, avec le vrai modèle ONNX, une vraie photo et LiteLLM (mode `mock_response`, sans réseau) : le nombre inventé est repéré et le rapport bascule sur la synthèse automatique. **Limite** : la vérification contrôle les nombres et les noms d'images cités, pas le sens des phrases (un nombre exact attribué à la mauvaise chose passerait).
+
+```bash
+pip install -e ".[agent]"
+export DEEPSEEK_API_KEY=...        # ou un modèle local : --llm ollama/llama3.1
+python -m roadshift.agent.report --images photos/ --model models/yolo11s_s1_fp32.onnx \
+    --llm deepseek/deepseek-chat --out rapport/
 ```
 
 ## Reproduire
