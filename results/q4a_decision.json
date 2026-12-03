@@ -1,0 +1,16 @@
+{
+ "recall_gain_significant": true,
+ "significant_drops": [
+  "source_test/precision",
+  "test_United_States/mAP50",
+  "test_United_States/precision"
+ ],
+ "adopt": false,
+ "latency_kaggle": {
+  "n_images": 3867,
+  "single_ms_median": 162.8,
+  "multi_ms_median": 491.4,
+  "ratio_median": 3.02
+ },
+ "git_sha": "b3602fab3d132052ac0ca4d76e37f468529dff44"
+}

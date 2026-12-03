@@ -13,7 +13,14 @@ from roadshift.eval.compare import compare  # noqa: E402
 from roadshift.eval.metrics import load_predictions  # noqa: E402
 from roadshift.eval.report import report  # noqa: E402
 from roadshift.serve.detector import Detector  # noqa: E402
-from roadshift.serve.multiscale import decide, fuse, latency_summary, predict_dataset, to_ultralytics  # noqa: E402
+from roadshift.serve.multiscale import (  # noqa: E402
+    decide,
+    fuse,
+    latency_summary,
+    plot_comparisons,
+    predict_dataset,
+    to_ultralytics,
+)
 from tests.tiny_yolo import tiny_yolo_onnx  # noqa: E402
 
 
@@ -105,3 +112,13 @@ def test_single_is_scale_one(tmp_path, dataset):
     with pytest.raises(ValueError):
         predict_dataset(det, dataset, ["source_test"], tmp_path / "r2", scales=(0.5, 1.0))
     assert np.isfinite(latency_summary(out / "timings.csv", scales=(1.0,))["single_ms_median"])
+
+
+def test_plot_comparisons(tmp_path):
+    pytest.importorskip("matplotlib")
+    f = tmp_path / "cmp.csv"
+    f.write_text(
+        "comparison,eval,metric,diff,lo,hi\nmodel_paired,test_Kent,recall,0.2,0.16,0.25\n"
+        "model_paired,source_test,precision,-0.08,-0.1,-0.07\ntarget_minus_source,x,recall,0,0,0\n"
+    )
+    assert plot_comparisons(f, tmp_path / "out.png").stat().st_size > 0

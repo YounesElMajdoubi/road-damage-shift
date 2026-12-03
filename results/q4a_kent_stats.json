@@ -1,0 +1,50 @@
+{
+ "country": "Kent",
+ "xml_size_differs_from_image": 0,
+ "xml_size_is_image_size_swapped": 0,
+ "exif_orientation_counts": {
+  "1": 713
+ },
+ "txt_disagreement_explained_by": {},
+ "n_images": 713,
+ "boxes_kept": {
+  "D40": 1152
+ },
+ "boxes_dropped": {
+  "outside_image": 4
+ },
+ "unknown_labels": {
+  "o": 1
+ },
+ "images_without_box": 1,
+ "split_images": {
+  "kent_train": 430,
+  "kent_val": 70,
+  "test_Kent": 213
+ },
+ "split_boxes": {
+  "kent_train": 700,
+  "kent_val": 94,
+  "test_Kent": 358
+ },
+ "yolo_txt_checked": 0,
+ "yolo_txt_max_diff_px": null,
+ "yolo_txt_box_count_mismatch": 0,
+ "yolo_txt_disagree": [],
+ "width_min_med_max": [
+  232,
+  549,
+  806
+ ],
+ "height_min_med_max": [
+  392,
+  412,
+  820
+ ],
+ "box_area_pct_q25_med_q75": [
+  2.44,
+  8.0,
+  18.85
+ ],
+ "resized": 0
+}

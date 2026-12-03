@@ -1,0 +1,13 @@
+comparison,agnostic,eval,metric,a,b,diff,lo,hi,significant
+model_paired,False,source_test,mAP50,multi,single,-0.0079,-0.0222,0.0048,False
+model_paired,False,source_test,F1,multi,single,-0.0182,-0.0297,-0.0061,True
+model_paired,False,source_test,precision,multi,single,-0.0849,-0.0997,-0.0701,True
+model_paired,False,source_test,recall,multi,single,0.0507,0.0394,0.062,True
+model_paired,False,test_United_States,mAP50,multi,single,-0.0146,-0.0275,-0.0048,True
+model_paired,False,test_United_States,F1,multi,single,-0.0356,-0.0441,-0.0273,True
+model_paired,False,test_United_States,precision,multi,single,-0.0964,-0.1076,-0.0856,True
+model_paired,False,test_United_States,recall,multi,single,0.0386,0.0308,0.0463,True
+model_paired,False,test_Kent,mAP50,multi,single,0.1331,0.0971,0.1676,True
+model_paired,False,test_Kent,F1,multi,single,0.1172,0.0829,0.1514,True
+model_paired,False,test_Kent,precision,multi,single,0.0367,-0.0005,0.0745,False
+model_paired,False,test_Kent,recall,multi,single,0.2067,0.1644,0.2493,True

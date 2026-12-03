@@ -4,7 +4,7 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo, [fiche du modèle](MODEL_CARD.md) et agent LangGraph de rapport d'inspection.
+> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo, [fiche du modèle](MODEL_CARD.md) et agent LangGraph de rapport d'inspection ; Q4a : analyse à plusieurs échelles, évaluée sur le jeu de Kent (gros plans de nids-de-poule).
 
 ## Questions de recherche
 
@@ -13,7 +13,7 @@ Détection de dégradations de chaussée (fissures longitudinales D00, transvers
 | Q1 | Combien d'images annotées du pays cible faut-il pour récupérer la performance ? (0 / 50 / 200 / 500) | Coût **estimé** (modèle publié, non mesuré) : 3,3–12,1 h pour 500 images |
 | Q2 | Le flou de bougé : défloutage Wiener avant détection ou augmentation par flou à l'entraînement ? | Wiener : 365 ms/image (médiane, CPU), en plus de la détection |
 | Q3 | Quelle perte de précision pour quel gain de latence en ONNX / INT8 sur CPU ? | Latence CPU (Kaggle, 4 threads) : 204 ms/image en ONNX FP32, 183 ms en INT8 ; PC personnel (AMD, 4 threads) : 123 ms en ONNX FP32 |
-| Q4a | Les gros nids-de-poule au premier plan sont-ils mieux détectés en analysant chaque photo à plusieurs échelles, sans réentraîner ? | Latence ≈ × 3 (une passe complète par échelle) : [X] ms/image sur PC |
+| Q4a | Les gros nids-de-poule au premier plan sont-ils mieux détectés en analysant chaque photo à plusieurs échelles, sans réentraîner ? | Latence × 3,0 (une passe par échelle, médianes, pré- et post-traitement compris) : 196,5 → 592,3 ms/image sur PC, 162,8 → 491,4 ms sur Kaggle |
 
 ## Protocole
 
@@ -77,7 +77,7 @@ Décidé **après** les résultats de Q3 (perte INT8 de −0,145 aux États-Unis
 
 - **Origine** : sur 11 photos du Royaume-Uni (test qualitatif de l'agent), les gros nids-de-poule au premier plan et ceux remplis d'eau étaient manqués. Une sonde sur 3 de ces photos (`roadshift.serve.zoomout`), hors de tout jeu d'évaluation, a montré qu'un gros trou sec manqué à l'échelle 1 était détecté (0,56) une fois l'image réduite à 0,25 au centre d'un fond gris ; aucun progrès net pour les trous remplis d'eau.
 - **Jeu ajouté** : Kent (Dib et al., 2023, CC BY 4.0), 713 photos de nids-de-poule secs ou remplis d'eau, annoncées comme prises au téléphone au Royaume-Uni, une seule classe (pothole → D40) : 1 152 boîtes, comme annoncé. Beaucoup de vues plongeantes en gros plan, très loin de la caméra embarquée de RDD2022 ; quelques photos semblent prises ailleurs (rues d'allure américaine, observation visuelle). Découpage par blocs de 10 numéros consécutifs, graine 42 : 60 % entraînement (430 images), 10 % validation (70), réservés à une éventuelle Q4b avec réentraînement, 30 % test (213 images, 358 nids-de-poule), jamais utilisé pour un réglage.
-- **Annotations** : les XML (Pascal VOC) font foi. Contrôle croisé avec les TXT (YOLO) fournis : centres décalés d'un pixel partout (arrondi), et boîtes sans rapport avec les XML sur 176 images, sans transformation géométrique qui l'explique (miroirs, rotations testés) ; sur les 5 pires cas examinés à l'œil, seules les boîtes XML entourent les nids-de-poule. 4 boîtes XML hors de l'image sont ignorées (une image se retrouve sans boîte). Détail : `roadshift.data.kent`, fichiers `stats_Kent.json` et `check_Kent.csv`.
+- **Annotations** : les XML (Pascal VOC) font foi. Contrôle croisé avec les TXT (YOLO) fournis : centres décalés d'un pixel partout (arrondi), et boîtes sans rapport avec les XML sur 176 images, sans transformation géométrique qui l'explique (miroirs, rotations testés) ; sur les 5 pires cas examinés à l'œil, seules les boîtes XML entourent les nids-de-poule. 4 boîtes XML hors de l'image et 1 boîte d'étiquette inconnue (« o ») sont ignorées (une image se retrouve sans boîte). Détail : `roadshift.data.kent`, fichiers `stats_Kent.json` et `check_Kent.csv`.
 - **Méthodes comparées**, avec le modèle déployé (ONNX FP32) : échelle 1 seule, contre échelles 1, 0,5 et 0,25 fusionnées (boîtes ramenées aux coordonnées d'origine, NMS par classe à IoU 0,7, 300 boîtes au plus). Échelles choisies d'après la sonde, pas sur un jeu d'évaluation.
 - **Mesures** : test Kent (rappel, précision, F1 et AP50 des nids-de-poule ; les autres classes y sont ignorées car les fissures n'y sont pas annotées), test source et test États-Unis (mAP50, précision, rappel, F1). Seuil du F1 choisi sur la validation source pour chaque méthode ; écarts appariés, IC 95 % par bootstrap des images (1 000 tirages).
 - **Règle de décision** : la version multi-échelle n'entre dans la démo, l'API et l'agent que si le gain de rappel sur Kent est significatif (IC entièrement au-dessus de 0) **et** si ni le mAP50 ni la précision ne baissent significativement sur le test source et le test États-Unis.
@@ -287,6 +287,29 @@ Au seuil du F1 (0,18). Sources : `results/errors/errors_summary.csv` (parts et I
 
 *Vert : dégâts annotés ; orange : prédictions au seuil 0,18 ; trait épais : l'exemple. Images RDD2022 (CC BY 4.0) ; celles des États-Unis proviennent de Google Street View.*
 
+## Résultats Q4a : plusieurs échelles sans réentraîner
+
+**Décision, selon la règle fixée à l'avance : non adoptée.** Analyser chaque photo à trois échelles double presque le rappel sur les gros plans de nids-de-poule (Kent), mais ajoute des fausses alertes sur les vues de RDD2022 : la précision baisse significativement sur le test source et sur le test États-Unis. La démo, l'API et l'agent restent à l'échelle 1.
+
+| Jeu | Images (boîtes) | Rappel | Précision | F1 | mAP@50 |
+|---|---:|---|---|---|---|
+| Test source | 1 300 (1 360) | 0,395 → **0,446** | 0,457 → **0,372** | 0,424 → 0,405 | 0,363 → 0,355 |
+| Test États-Unis | 1 005 (2 333) | 0,464 → **0,502** | 0,487 → **0,391** | 0,475 → 0,440 | 0,390 → 0,375 |
+| Test Kent (D40 seule) | 213 (358) | 0,226 → **0,433** | 0,286 → 0,323 | 0,253 → 0,370 | 0,198 → 0,331 |
+
+Échelle 1 → échelles 1, 0,5 et 0,25 fusionnées ; modèle déployé (ONNX FP32), seuil du F1 choisi sur la validation source (0,18 pour les deux méthodes). Sur Kent, le mAP@50 est l'AP@50 de D40. Contrôle : à l'échelle 1, on retrouve le score ONNX FP32 de Q3 à 0,0012 près (0,3626 contre 0,3630 sur le test source ; 0,3899 contre 0,3911 aux États-Unis).
+
+![Écarts appariés Q4a](results/q4a_diffs.png)
+
+- **Gros plans (Kent)** : rappel +0,207 [+0,164 ; +0,249], AP@50 +0,133 [+0,097 ; +0,168], F1 +0,117 [+0,083 ; +0,151] ; la précision ne change pas significativement (+0,037 [−0,0005 ; +0,075]). Les échelles réduites rendent aux gros trous la taille apparente des dégâts de RDD2022.
+- **Vues de RDD2022** : le rappel progresse aussi (+0,051 sur le test source, +0,039 aux États-Unis), mais la précision chute (−0,085 [−0,100 ; −0,070] et −0,096 [−0,108 ; −0,086]) : le F1 baisse sur les deux tests, et le mAP@50 aussi aux États-Unis (−0,015 [−0,028 ; −0,005] ; −0,008, non significatif, sur le test source).
+- **Règle de décision** : la condition sur Kent est remplie, celle sur RDD2022 ne l'est pas (trois baisses significatives : précision source, précision et mAP@50 États-Unis). Le compromis dépend de l'usage : la règle protège l'usage prévu (vues depuis un véhicule).
+- **Même à trois échelles, plus de la moitié des nids-de-poule de Kent restent manqués** (rappel 0,433). Beaucoup de photos de Kent sont des vues plongeantes, absentes de RDD2022 : la vraie correction passe par des données de ce type (Q4b, réentraînement avec rejeu), pas par l'inférence seule.
+- **Coût** : latence × 3,0 en médiane, sur PC (196,5 → 592,3 ms par photo, 100 photos de Kent) comme sur Kaggle (162,8 → 491,4 ms, 3 867 images), pré- et post-traitement compris. Ces valeurs ne se comparent pas à celles de Q3 (modèle seul, autre session).
+- **Non testé** (serait exploratoire, car décidé après ces résultats) : un seuil plus haut pour la version multi-échelle, d'autres jeux d'échelles, ou le choix de l'échelle selon le type de photo.
+
+Fichiers : `results/q4a_scores.csv`, `q4a_comparisons.csv`, `q4a_decision.json`, `q4a_kent_stats.json`, `q4a_timings_kaggle.csv`, `q4a_latency_pc.json`.
+
 ## API et démo
 
 Le modèle déployé est l'**ONNX FP32** retenu en Q3. Le service n'utilise ni PyTorch ni Ultralytics : onnxruntime, numpy et OpenCV seulement (`src/roadshift/serve/`). Le prétraitement (letterbox) et le post-traitement (seuil, NMS par classe, retour aux coordonnées de l'image) d'Ultralytics y sont réécrits. **Équivalence vérifiée sur le vrai modèle** : 1 052 boîtes sur 1 052 identiques à celles d'Ultralytics (même classe, score à 0,002 près, coordonnées à 0,05 pixel près), sur 7 tailles d'images dont 5 non carrées ; le test `tests/test_serve.py` refait cette comparaison sur un mini-modèle quand Ultralytics est installé.
@@ -354,6 +377,7 @@ Q1 : `notebooks/02_fewshot_kaggle.ipynb` (`MODE = "target_only"` ou `"replay"`),
 Q2 : `notebooks/03_blur_kaggle.ipynb` (jeux floutés : `python -m roadshift.blur.build` ; rapport : `python -m roadshift.blur.report`).
 Analyse d'erreurs (S4) : `python -m roadshift.eval.errors --run <run YOLO11s> --data <dataset> --conf 0.18 --out-dir results/errors`, puis `notebooks/07_errors_kaggle.ipynb` (sans GPU) pour le contraste et la galerie.
 Zero-shot (S4) : `notebooks/06_zeroshot_kaggle.ipynb` (GPU), ou `python -m roadshift.zeroshot.run --model grounding_dino --data <dataset> --out runs_zeroshot/grounding_dino` (extra `zeroshot`), puis `roadshift.eval.report` / `compare` avec `--agnostic` pour la lecture toutes classes confondues ; tests par pays sans nouvelle inférence : `python -m roadshift.eval.subsets --run <run> --data <dataset> --to-tags test_Japan test_Japan_pos ...`.
+Q4a : `notebooks/08_q4a_multiscale_kaggle.ipynb` (CPU seul) ; jeu de Kent : `python -m roadshift.data.kent --raw <dossier Kent> --out <dataset>` ; prédictions : `python -m roadshift.serve.multiscale predict --data <dataset> --tags source_val source_test test_United_States test_Kent --out runs_q4a` ; latence : `python -m roadshift.serve.multiscale bench --images <dossier de photos>` ; figure : `python -m roadshift.serve.multiscale plot`.
 Q3 : `notebooks/04_deploy_cpu_kaggle.ipynb` (CPU seul) ; Q3b : `notebooks/05_int8_variants_kaggle.ipynb` ; latence sur une autre machine :
 ```bash
 python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yolo11s_s1_int8.onnx --threads <cœurs> --out results/deploy_latency_pc.csv
@@ -377,7 +401,8 @@ python -m roadshift.deploy.bench --models yolo11s_s1.pt yolo11s_s1_fp32.onnx yol
 - **Zero-shot, révision exacte des poids non enregistrée pour ce run** (`transformers` 5 n'expose plus le commit du checkpoint ; corrigé pour les runs suivants). Run du 2 décembre 2026, identifiants `IDEA-Research/grounding-dino-base` et `florence-community/Florence-2-large`. Ultralytics 8.4.225 pour la réévaluation de YOLO11s (contrôle identique à S1).
 - **Analyse d'erreurs, mesure du contraste confondue** avec la taille de la boîte et la classe (voir les résultats) ; une mesure locale (dégât contre chaussée voisine) serait plus juste.
 - **Analyse d'erreurs à un seul seuil** (0,18, celui du F1) et pour un seul modèle (seed 42) : la répartition des causes change avec le seuil.
-- **Gros nids-de-poule, proches ou remplis d'eau** (observation qualitative, 11 photos du Royaume-Uni, pays absent de RDD2022, jugées à l'œil sans annotation) : le modèle a signalé quelque chose sur 6 photos. Les boîtes vues tombent presque toutes sur de vraies dégradations, mais les trous remplis d'eau ont été manqués (seuls de petits éclats voisins sont signalés) et un grand nid-de-poule au premier plan n'a reçu qu'une boîte trop large, au score du seuil (0,18). Cohérent avec RDD2022, où les dégâts sont vus depuis un véhicule, souvent petits et lointains. Les 5 photos sans détection n'ont pas été examinées une à une.
+- **Gros plans de nids-de-poule** : sur le test Kent (photos au téléphone, souvent plongeantes), le modèle déployé ne retrouve que 23 % des nids-de-poule (rappel 0,226 ; 0,433 en analysant trois échelles, non retenu, voir Q4a). Sur 11 photos du Royaume-Uni examinées à l'œil, les trous remplis d'eau étaient manqués, même en réduisant l'image.
+- **Q4a, test Kent imparfait** : beaucoup de vues plongeantes (loin de l'usage prévu), quelques photos qui semblent prises hors du Royaume-Uni, fissures non annotées (seules les prédictions D40 y sont comptées). Échelles choisies d'après 3 photos, un seul seuil (celui du F1) ; aucune variante réglée après coup.
 - **Q3, deux CPU mesurés** (Kaggle, Xeon 2,20 GHz ; un PC AMD, FP32 seulement) : le gain de vitesse de l'INT8 dépend des instructions du processeur et n'a été mesuré que sur Kaggle. Quatre configurations INT8 testées (Q3b), toutes avec une calibration MinMax ; percentile, entropie et QAT non testés.
 
 ## Licences

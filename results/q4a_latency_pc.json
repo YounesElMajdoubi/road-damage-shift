@@ -1,0 +1,1 @@
+{"n_images": 100, "single_ms_median": 196.5, "multi_ms_median": 592.3, "ratio_median": 3.02, "threads": 4, "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD", "images": "100 premières photos de Kent (IMG, ordre des noms)", "command": "python -m roadshift.serve.multiscale bench --images data\\raw\\kent\\extrait\\IMG --limit 100"}

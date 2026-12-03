@@ -71,6 +71,7 @@ La version déployée (ONNX) perd 0,005 (non significatif) sur le test source et
 - **Flou de bougé** : très sensible. Dès 9 px de flou (avec bruit et réenregistrement JPEG), le mAP@50 passe de 0,368 à 0,119 sur le test source et de 0,412 à 0,066 aux États-Unis. Le défloutage de Wiener (noyau connu) ou l'augmentation par flou à l'entraînement aident, sans retrouver le niveau net [`results/blur_scores.csv`].
 - **CPU** : 204 ms par image (médiane, CPU Kaggle Xeon 2,20 GHz, 4 threads, modèle seul). La quantification INT8 testée (4 variantes) fait perdre environ −0,14 de mAP@50 aux États-Unis pour 10 % de vitesse : elle n'est pas retenue [`results/deploy_latency_kaggle.csv`, `results/q3b_scores.csv`]. Sur un PC personnel (processeur AMD, 4 threads) : 123 ms par image en médiane (p90 155 ms) [`results/deploy_latency_pc.csv`].
 - **Adaptation à un nouveau pays** : fine-tuner sur environ 500 images annotées du pays, **avec rejeu** d'autant d'images sources ; sans rejeu, le modèle oublie les pays d'origine (−0,09 à −0,14 de mAP@50) [`results/replay_vs_target_only.csv`].
+- **Gros plans de nids-de-poule (jeu de Kent, hors distribution)** : rappel 0,226 et AP@50 0,198 sur 213 photos (358 nids-de-poule). L'analyse à trois échelles monte le rappel à 0,433 (+0,207 [+0,164 ; +0,249]) mais coûte −0,085 et −0,096 de précision sur le test source et aux États-Unis, et × 3 en latence : elle n'est pas activée [`results/q4a_scores.csv`, `results/q4a_comparisons.csv`].
 - **Référence sans entraînement** : Grounding DINO et Florence-2, utilisés zero-shot, sont loin derrière (Grounding DINO : 0,071 de mAP@50 par classe aux États-Unis) [`results/zeroshot_scores.csv`].
 
 ## Erreurs connues [`results/errors/`]
@@ -81,7 +82,7 @@ Au seuil 0,18, aux États-Unis : précision 0,493, rappel 0,501.
 - Près de la moitié des fausses alertes sont des erreurs de localisation : la zone abîmée est trouvée, mais la boîte recouvre mal l'annotation (souvent une grande boîte là où l'annotation en découpe plusieurs, ou l'inverse).
 - Les fissures transversales (D10) sont les moins bien détectées (rappel 0,28 aux États-Unis, 0,20 sur le test source).
 - Des éléments de chaussée peuvent déclencher de fausses alertes : plaques d'égout prises pour des nids-de-poule, ombres, rapiéçages (observation qualitative sur la galerie).
-- **Gros nids-de-poule, proches ou remplis d'eau** : sur 11 photos du Royaume-Uni (pays absent de RDD2022, jugées à l'œil, sans annotation), les trous remplis d'eau ont été manqués, et un grand nid-de-poule au premier plan n'a reçu qu'une boîte trop large au score du seuil (0,18), alors que de petits nids-de-poule lointains sur la même photo étaient bien détectés. Observation qualitative, cohérente avec la taille des dégâts vus à l'entraînement (caméra embarquée).
+- **Gros plans de nids-de-poule** : sur 213 photos du jeu de Kent (téléphone, souvent vues plongeantes ; 358 nids-de-poule), le rappel n'est que de 0,226 (précision 0,286, AP@50 0,198, au seuil 0,18). Analyser chaque photo à trois échelles le porte à 0,433, mais fait chuter la précision sur les vues de RDD2022 (−0,085 et −0,096) : non retenu (README, Q4a). Les trous remplis d'eau restent manqués, même en réduisant l'image (observation sur des photos du Royaume-Uni).
 
 ## Limites
 

@@ -158,6 +158,55 @@ def bench(detector, images: list[Path], scales=SCALES, out: Path | None = None) 
     return latency_summary(path, scales)
 
 
+EVAL_NAMES = {"source_test": "Test source", "test_United_States": "Test États-Unis", "test_Kent": "Test Kent"}
+METRIC_NAMES = {"recall": "rappel", "precision": "précision", "F1": "F1", "mAP50": "mAP50"}
+
+
+def plot_comparisons(cmp_csv: Path, out_png: Path) -> Path:
+    """Écarts appariés multi - single avec IC 95 %, une ligne par (jeu, métrique), un seul axe (points de
+    proportion). Point plein = IC qui exclut 0."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    with open(cmp_csv, encoding="utf-8") as f:
+        rows = [r for r in csv.DictReader(f) if r["comparison"] == "model_paired"]
+    evals = [e for e in EVAL_NAMES if any(r["eval"] == e for r in rows)]
+    ink, grid = "#1f2a44", "#9aa0a6"
+    fig, ax = plt.subplots(figsize=(7.5, 0.42 * (len(rows) + len(evals)) + 0.9))
+    y, ticks, labels = 0, [], []
+    for e in evals:
+        for m in METRIC_NAMES:
+            r = next((r for r in rows if r["eval"] == e and r["metric"] == m), None)
+            if r is None:
+                continue
+            d, lo, hi = float(r["diff"]), float(r["lo"]), float(r["hi"])
+            sig = lo > 0 or hi < 0
+            ax.plot([lo, hi], [y, y], color=ink, lw=2, solid_capstyle="round")
+            ax.plot(d, y, "o", ms=8, color=ink, mfc=ink if sig else "white", mew=2)
+            x_label = max(hi, 0.0)  # jamais sur la ligne du zéro
+            ax.annotate(f"{d:+.3f}", (x_label, y), xytext=(6, 0), textcoords="offset points", va="center",
+                        fontsize=9, color=ink)  # fmt: skip
+            ticks.append(y)
+            labels.append(f"{EVAL_NAMES[e]} : {METRIC_NAMES[m]}")
+            y -= 1
+        y -= 0.6
+    ax.axvline(0, color=grid, lw=1)
+    ax.set_yticks(ticks, labels)
+    ax.set_xlabel("écart multi-échelle - échelle 1 (IC 95 %, bootstrap apparié)")
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+    ax.tick_params(axis="y", length=0)
+    ax.set_title("Q4a : plusieurs échelles contre une seule (point plein = écart significatif)", fontsize=10,
+                 loc="left")  # fmt: skip
+    fig.tight_layout()
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_png, dpi=150)
+    plt.close(fig)
+    return out_png
+
+
 def main(argv: list[str] | None = None) -> None:
     import platform
 
@@ -172,6 +221,9 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--d40-only", nargs="*", default=["test_Kent"], help="jeux où seule la classe D40 est annotée")
     p.add_argument("--conf", type=float, default=0.001)
     p.add_argument("--limit", type=int)
+    g = sub.add_parser("plot")
+    g.add_argument("--comparisons", type=Path, default=Path("results/q4a_comparisons.csv"))
+    g.add_argument("--out", type=Path, default=Path("results/q4a_diffs.png"))
     b = sub.add_parser("bench")
     b.add_argument("--images", required=True, type=Path)
     b.add_argument("--limit", type=int, default=100)
@@ -181,6 +233,9 @@ def main(argv: list[str] | None = None) -> None:
         q.add_argument("--scales", nargs="+", type=float, default=list(SCALES))
         q.add_argument("--threads", type=int, default=4)
     a = ap.parse_args(argv)
+    if a.cmd == "plot":
+        print(plot_comparisons(a.comparisons, a.out))
+        return
     det = Detector(a.model, a.threads)
     if a.cmd == "predict":
         predict_dataset(det, a.data, a.tags, a.out, a.scales, a.conf,
