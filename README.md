@@ -4,7 +4,20 @@
 
 Détection de dégradations de chaussée (fissures longitudinales D00, transversales D10, faïençage D20, nids-de-poule D40) qui reste fiable **dans un pays jamais vu**, **sous le flou de bougé** et **sur CPU**.
 
-> Statut : semaines 1 à 3 terminées (données, baselines, Q1 few-shot, Q2 flou, Q3 CPU) ; S4 : référence zero-shot, analyse d'erreurs (avec contraste et galerie), API, démo, [fiche du modèle](MODEL_CARD.md) et agent LangGraph de rapport d'inspection ; Q4a : analyse à plusieurs échelles, évaluée sur le jeu de Kent (gros plans de nids-de-poule).
+> Statut : projet terminé (semaines 1 à 4 et Q4a) ; bonus en cours.
+
+## En bref
+
+| Question | Résultat |
+|---|---|
+| Quel modèle tient le mieux dans un pays jamais vu ? | YOLO11s : +0,07 à +0,10 de mAP@50 sur RT-DETR-l aux États-Unis (3 seeds, IC 95 %), avec 3,5 fois moins de paramètres |
+| Combien d'images annotées pour s'adapter ? | Gain significatif à partir de 500 images ; le rejeu d'images sources réduit fortement l'oubli des pays d'origine |
+| Flou de bougé : Wiener ou augmentation ? | Les deux aident à tous les niveaux de flou, aucun ne rattrape les images nettes ; le meilleur dépend du jeu |
+| CPU : INT8 ou FP32 ? | L'INT8 perd 0,145 de mAP@50 aux États-Unis pour 10 % de vitesse gagnée : ONNX FP32 retenu (123 ms par image sur PC) |
+| Et sans entraînement (Grounding DINO, Florence-2) ? | Loin derrière : YOLO11s garde +0,34 de mAP@50 aux États-Unis |
+| Plusieurs échelles pour les gros plans de nids-de-poule ? | Rappel presque doublé sur Kent, mais précision en baisse sur RDD2022 : non adopté, selon la règle fixée à l'avance |
+
+Livrables : API FastAPI sans PyTorch, démo dans le navigateur, agent LangGraph de rapport d'inspection qui vérifie chaque chiffre, [fiche du modèle](MODEL_CARD.md).
 
 ## Questions de recherche
 
